@@ -1,0 +1,17 @@
+{
+  "name": "throw-sequence-preview",
+  "private": true,
+  "type": "module",
+  "description": "Runs the real Luau source of ../src against a strict Roblox API shim and draws it with WebGL, so frames can be checked without Studio.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "shots": "node tools/build.mjs && node tools/shots.mjs",
+    "check": "node tools/build.mjs && node tools/check.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/fredoka-one": "6.0.1",
+    "esbuild": "0.28.2",
+    "luau-web": "1.5.1",
+    "three": "0.170.0"
+  }
+}
