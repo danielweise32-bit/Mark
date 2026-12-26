@@ -46,6 +46,7 @@ Config.RELIEF_TOUCH = -48
 
 -- Seconds of building per frame while the far areas go up behind the aiming screen.
 Config.BUILD_BUDGET = 0.008
+Config.BUILD_HURRY = 0.06 -- once someone has clicked and is waiting for it
 
 -- Set the Workspace attribute "ThrowPreview" to true (or press P) for the fixed run.
 Config.PREVIEW_ATTRIBUTE = "ThrowPreview"

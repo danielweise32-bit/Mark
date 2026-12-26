@@ -67,7 +67,7 @@ function World:build()
 	-- hand the frame back whenever this one has had its share of work
 	local started = os.clock()
 	local function yield()
-		if os.clock() - started > Config.BUILD_BUDGET then
+		if os.clock() - started > (if self.hurry then Config.BUILD_HURRY else Config.BUILD_BUDGET) then
 			task.wait()
 			started = os.clock()
 		end

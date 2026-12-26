@@ -1,6 +1,6 @@
 // Plays whole throws without a browser and checks what a player would notice going wrong.
 //   node tools/check.mjs            runs every scenario side by side
-//   node tools/check.mjs <name>     runs one: twice | preview | touch | slow
+//   node tools/check.mjs <name>     runs one: twice | early | preview | touch | slow
 import { fork } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { boot, errors } from './run.mjs';
 const FPS = 30, CLICK = 30;
@@ -57,6 +57,12 @@ const scenarios = {
       ok((await g.connections()) === c0, 'no connections left behind');
     }
     ok(peaks[0] === peaks[1], 'second reveal builds nothing extra', peaks.join(' against '));
+  },
+  // a click while the far areas are still going up must not be lost
+  async early() {
+    const g = await game(); g.dt = 1 / 30; await g.step(); await g.start(); await g.step(); ok((await g.state()) === 'aim', 'still building');
+    const t0 = Date.now(), waited = await g.until('throw', 20); ok(waited >= 0, 'the throw follows by itself'); console.log('  waited ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+    await g.to(712); ok(has(await g.texts(), 'CROWNBREAKER AUROCHS'), 'and plays to the end');
   },
   // the fixed run must repeat exactly
   async preview() {

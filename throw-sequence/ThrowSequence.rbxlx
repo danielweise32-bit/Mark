@@ -581,6 +581,7 @@ Config.RELIEF_TOUCH = -48
 
 -- Seconds of building per frame while the far areas go up behind the aiming screen.
 Config.BUILD_BUDGET = 0.008
+Config.BUILD_HURRY = 0.06 -- once someone has clicked and is waiting for it
 
 -- Set the Workspace attribute "ThrowPreview" to true (or press P) for the fixed run.
 Config.PREVIEW_ATTRIBUTE = "ThrowPreview"
@@ -857,6 +858,7 @@ function Show:throw()
 		return
 	end
 	if not self.world.ready then
+		self.world.hurry = true
 		self.queued = true -- still building the far end of the trench; go as soon as it stands
 		return
 	end
@@ -5284,7 +5286,7 @@ function World:build()
 	-- hand the frame back whenever this one has had its share of work
 	local started = os.clock()
 	local function yield()
-		if os.clock() - started > Config.BUILD_BUDGET then
+		if os.clock() - started > (if self.hurry then Config.BUILD_HURRY else Config.BUILD_BUDGET) then
 			task.wait()
 			started = os.clock()
 		end

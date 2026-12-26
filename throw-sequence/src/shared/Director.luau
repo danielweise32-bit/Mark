@@ -262,6 +262,7 @@ function Show:throw()
 		return
 	end
 	if not self.world.ready then
+		self.world.hurry = true
 		self.queued = true -- still building the far end of the trench; go as soon as it stands
 		return
 	end
