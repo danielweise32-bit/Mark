@@ -9,6 +9,7 @@ local ScopeUi = {}
 local gui: ScreenGui
 local lens: Frame
 local parts: { [string]: any } = {}
+local RINGS, RING = 12, 0.0095 -- count, and thickness as a share of the lens
 
 function ScopeUi.start()
 	gui = make("ScreenGui", { Name = "Scope", DisplayOrder = 5, IgnoreGuiInset = true, ResetOnSpawn = false, Enabled = false })
@@ -22,10 +23,11 @@ function ScopeUi.start()
 	for _, d in { { -4, -0.5, 4, 2 }, { 1, -0.5, 4, 2 }, { -0.5, -1, 2, 1 }, { -0.5, 1, 2, 1 } } do
 		make("Frame", { BackgroundColor3 = INKY, BorderSizePixel = 0, Position = UDim2.fromScale(d[1], d[2]), Size = UDim2.fromScale(d[3], d[4]), Parent = sq })
 	end
-	-- darkened glass edge, three steps, then a coloured rim
-	for i, r in { { 0.985, 0.35, 0.028 }, { 0.93, 0.62, 0.03 }, { 0.87, 0.82, 0.032 } } do
-		local f = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(r[1] - 0.03, r[1] - 0.03), Parent = sq }, { Kit.round() })
-		parts["edge" .. i] = make("UIStroke", { Color = INKY, Transparency = r[2], Thickness = 20, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
+	-- darkened glass edge: touching rings that fade towards the middle, then a coloured rim
+	for i = 1, RINGS do
+		local d = 1 - 2 * RING * i
+		local f = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(d, d), Parent = sq }, { Kit.round() })
+		parts["edge" .. i] = make("UIStroke", { Color = INKY, Transparency = 1 - 0.8 * (1 - (i - 0.5) / RINGS) ^ 1.7, Thickness = 8, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f })
 	end
 	local rim = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = sq }, { Kit.round() })
 	parts.rim = make("UIStroke", { Color = Color3.fromRGB(120, 225, 255), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = rim })
@@ -56,10 +58,18 @@ function ScopeUi.start()
 	parts.range = Kit.label(sq, "", UDim2.fromScale(0.32, 0.895), UDim2.fromScale(0.36, 0.04), { size = 15, stroke = 2 })
 	parts.zoom = Kit.label(sq, "", UDim2.fromScale(0.4, 0.83), UDim2.fromScale(0.2, 0.035), { size = 17, stroke = 2 })
 	parts.breath = Kit.label(sq, "", UDim2.fromScale(0.3, 0.79), UDim2.fromScale(0.4, 0.035), { size = 14, stroke = 2 })
+	local texts = {}
+	for _, l in sq:GetChildren() do
+		if l:IsA("TextLabel") then table.insert(texts, { l = l, size = l.TextSize, stroke = l:FindFirstChildOfClass("UIStroke"), thick = (l:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness }) end
+	end
 	local function fit()
 		local h = workspace.CurrentCamera.ViewportSize.Y * 0.94
+		-- positions are shares of the lens, so the type has to follow it down to phone size
+		local k = math.clamp(h / 677, 0.56, 1.6)
+		for _, t in texts do t.l.TextSize = math.max(10, t.size * k); t.stroke.Thickness = math.max(1.4, t.thick * k) end
+		strip.Size = UDim2.new(0.36, 0, 0, 12 * k)
 		parts.mask.Thickness = math.ceil(h * 0.24)
-		for i = 1, 3 do parts["edge" .. i].Thickness = h * 0.0155 end
+		for i = 1, RINGS do parts["edge" .. i].Thickness = h * RING end
 	end
 	fit()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)

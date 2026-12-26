@@ -70,7 +70,7 @@ local function snipers(body: Frame)
 		c.Name = "Weapon_" .. w.id
 		-- rifle floats over a splash of its own colour
 		local glow = make("Frame", { BackgroundColor3 = w.glow, BackgroundTransparency = 0.72, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 30), Size = UDim2.fromOffset(148, 54), Parent = c }, { Kit.corner(12) })
-		Kit.portrait(glow, "Weapons", w.id, UDim2.fromScale(0.02, -0.1), UDim2.fromScale(0.96, 1.2), false)
+		Kit.portrait(glow, "Weapons", w.id, UDim2.fromScale(0.02, -0.1), UDim2.fromScale(0.96, 1.2), false, 2.2)
 		Kit.label(c, w.name, UDim2.fromOffset(12, 4), UDim2.fromOffset(cw - 24, 24), { size = 19, stroke = 2.8, align = L, color = w.glow:Lerp(WHITE, 0.45) })
 		local lv = level or 1
 		for k, s in { "Range " .. Weapons.range(w, lv), string.format("Reload %.2fs", Weapons.reload(w, lv)), string.format("Power x%.2f", Weapons.power(w, lv)) } do
@@ -227,7 +227,7 @@ local function daily(body: Frame)
 	end
 	local left = (day + 1) * 86400 - os.time()
 	Kit.label(body, string.format("New challenges in %dh %dm", left // 3600, left % 3600 // 60), UDim2.fromOffset(0, 324), UDim2.fromOffset(846, 30), { size = 18, stroke = 2.4, color = SOFT })
-	Kit.label(body, "Growth bonus: creatures are " .. math.floor(math.min(Challenges.GrowthMax, d.growth * Challenges.GrowthPer) * 100 + 0.5) .. "% more powerful", UDim2.fromOffset(0, 358), UDim2.fromOffset(846, 34), { size = 22, stroke = 3, grad = Kit.GREEN })
+	Kit.label(body, if d.growth == 0 then "Finish a challenge: every capture grows bigger, forever" else "Growth bonus: creatures are " .. math.floor(math.min(Challenges.GrowthMax, d.growth * Challenges.GrowthPer) * 100 + 0.5) .. "% more powerful", UDim2.fromOffset(0, 358), UDim2.fromOffset(846, 34), { size = 22, stroke = 3, grad = Kit.GREEN })
 end
 
 local function settings(body: Frame)
@@ -298,7 +298,7 @@ function Menus.open(name: string)
 	Aim.menuOpen = true
 	Audio.play("open")
 	local t = TITLES[name]
-	local w = Kit.panel(root, UDim2.new(0.5, 0, 0.5, 14), UDim2.fromOffset(W, H), Kit.PANEL, 26, 5)
+	local w = Kit.panel(root, UDim2.new(0.5, 46, 0.5, 14), UDim2.fromOffset(W, H), Kit.PANEL, 26, 5)
 	w.Name = "Window"
 	w.AnchorPoint = Vector2.new(0.5, 0.5)
 	w.Active = true -- swallow clicks so the rifle does not fire behind the window

@@ -22,6 +22,22 @@ local function spot(plot: number, r: number): Vector3
 	local x = World.plotX(plot)
 	return Vector3.new(x + rng:NextNumber(-HX, HX) * (1 - r * 0.03), 0, rng:NextNumber(Z0 + r * 0.4, Z1 - r * 0.4))
 end
+-- Best of a few random spots: the one furthest from where the neighbours are and are heading.
+local function roomy(plot: number, r: number, me: Pet?): Vector3
+	local best, score = spot(plot, r), -1
+	for i = 1, 8 do
+		local at = if i == 1 then best else spot(plot, r)
+		local gap = math.huge
+		for _, o in pets do
+			if o.plot == plot and o ~= me then
+				local reach = (r + o.sp.length * o.scale) * 0.5
+				gap = math.min(gap, (o.pos - at).Magnitude - reach, (o.goal - at).Magnitude - reach)
+			end
+		end
+		if gap > score then best, score = at, gap end
+	end
+	return best
+end
 local function toy(sp: Creatures.Species, tier: number): number
 	-- 5 to 13 studs long; rarer and larger captures stand visibly taller than their neighbours
 	return math.clamp(4.6 + math.sqrt(sp.length) * 0.42 + (tier - 1) * 0.75, 5, 13.5) / sp.length
@@ -30,7 +46,7 @@ end
 local function choose(p: Pet, now: number)
 	p.from = now
 	if p.sp.medium ~= "ground" or rng:NextNumber() < 0.56 then
-		p.goal = spot(p.plot, p.sp.length * p.scale)
+		p.goal = roomy(p.plot, p.sp.length * p.scale, p)
 		p.speed = if p.sp.medium == "ground" then rng:NextNumber(3.4, 5.5) else rng:NextNumber(4, 7)
 		p.kind = if p.sp.medium == "air" then (if rng:NextNumber() < 0.5 then "glide" else "fly") elseif p.sp.medium == "water" then "swim" elseif p.sp.rig == "hopper" then "hop" elseif p.sp.rig == "crab" then "scuttle" else "walk"
 		p.till = now + (p.goal - p.pos).Magnitude / p.speed
@@ -60,6 +76,17 @@ local function step(p: Pet, dt: number, now: number)
 			vy = math.cos(math.pi * u) * 9
 		end
 	end
+	-- shoulder past each other instead of walking through
+	for _, o in pets do
+		if o ~= p and o.plot == p.plot and (o.sp.medium == "air") == (p.sp.medium == "air") then
+			local away = p.pos - o.pos
+			local reach = (p.sp.length * p.scale + o.sp.length * o.scale) * 0.48
+			local m = away.Magnitude
+			if m < reach and m > 0.01 then p.pos += away / m * math.min(reach - m, dt * 6) end
+		end
+	end
+	local mid, room = World.plotX(p.plot), p.sp.length * p.scale * 0.4
+	p.pos = Vector3.new(math.clamp(p.pos.X, mid - HX, mid + HX), 0, math.clamp(p.pos.Z, Z0 + room, Z1 - room))
 	if p.sp.medium ~= "ground" then y = p.height + math.sin(now * 0.9 + p.coin) * 1.1 end
 	p.grow = math.min(1, p.grow + dt * 1.6)
 	local s = p.scale * (if p.grow < 1 then 1 - (1 - p.grow) ^ 3 + math.sin(p.grow * math.pi) * 0.25 else 1)
@@ -77,7 +104,7 @@ local function apply(msg: { any })
 			local sp = Creatures.ById[raw[2]]
 			if sp and not pets[id] then
 				local scale = toy(sp, raw[3])
-				local at = spot(plot.plot, sp.length * scale)
+				local at = roomy(plot.plot, sp.length * scale)
 				pets[id] = { uid = id, sp = sp, tier = raw[3], plot = plot.plot, rig = CreatureView.takeRig(sp.id), scale = scale, grow = 0, pos = at, goal = at, yaw = rng:NextNumber(0, 6), kind = "look", till = 0, from = 0, walked = 0, acc = rng:NextNumber(0, 0.1), height = rng:NextNumber(6, 12), speed = 4, mine = plot.owner == Players.LocalPlayer.UserId, coin = rng:NextNumber(0, 6) }
 			end
 		end

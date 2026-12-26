@@ -13,6 +13,7 @@ local Poses = require(script.Parent.Poses)
 local State = require(script.Parent.State)
 local CreatureView = require(script.Parent.CreatureView)
 local Ambience = require(script.Parent.Ambience)
+local Foliage = require(script.Parent.Foliage)
 local Cinema = require(script.Parent.ui.Cinema)
 local Reveal = {}
 
@@ -37,7 +38,7 @@ function Reveal.play(v: CreatureView.View, cap: any, home: () -> Vector3)
 	local fromCF, fromFov = workspace.CurrentCamera.CFrame, workspace.CurrentCamera.FieldOfView
 	local ground = if sp.medium == "ground" then start.Y else 0
 	local pos = start
-	local sparkle = 0
+	local sparkle, lift = 0, 0
 
 	local function frame(dt: number): (CFrame, number)
 		t += dt
@@ -47,7 +48,7 @@ function Reveal.play(v: CreatureView.View, cap: any, home: () -> Vector3)
 		-- giants slide to the middle of the valley and turn along it, so they always fit
 		local big = math.clamp((sp.length * c - 34) / 90, 0, 1)
 		local y = start.Y
-		if sp.medium == "air" then y = start.Y + size.Y * (c - 1) * 0.18 elseif sp.medium == "water" then y = start.Y + math.max(0, c - 1) * sp.length * 0.05 elseif big > 0 then y = ground end
+		if sp.medium == "air" then y = start.Y + size.Y * (c - 1) * 0.18 elseif sp.medium == "water" then y = start.Y + math.max(0, c - 1) * sp.length * 0.05 + 62 * Util.inOut(big) elseif big > 0 then y = ground end
 		pos = Vector3.new(start.X * (1 - big), y, start.Z)
 		local face = math.rad(180 - 48 + 26 * big) -- three-quarter view toward the hunter
 		if stage == 0 then face += (1 - math.min(1, t / 0.6)) * 5 end
@@ -71,7 +72,7 @@ function Reveal.play(v: CreatureView.View, cap: any, home: () -> Vector3)
 		local aspect = workspace.CurrentCamera.ViewportSize.X / math.max(1, workspace.CurrentCamera.ViewportSize.Y)
 		local wide = (size.Z * 0.75 + size.X * 0.5) * c / aspect
 		local tall = size.Y * c
-		local d = math.max(wide * 1.12, tall * 1.45) * 0.5 / math.tan(math.rad(fov / 2)) + size.Z * c * 0.42 + 4
+		local d = math.max(wide * 1.15, tall * 1.95) * 0.5 / math.tan(math.rad(fov / 2)) + size.Z * c * 0.42 + 4
 		local az = 0.24 * math.sin(t * 0.32) + 0.12
 		local el = 0.2 + 0.05 * big
 		local mid = pos + Vector3.new(0, size.Y * c * 0.42, 0)
@@ -81,7 +82,21 @@ function Reveal.play(v: CreatureView.View, cap: any, home: () -> Vector3)
 		local floor = if eye.Z > -16 then World.PLATEAU_Y + 32 else World.groundY(math.clamp(eye.X, -80, 80), eye.Z) + 5
 		if biome.swimY then floor = math.max(floor, biome.swimY + 4) end
 		eye = Vector3.new(eye.X, math.max(eye.Y, floor), eye.Z)
-		local shot = CFrame.lookAt(eye, mid - Vector3.new(0, d * 0.085, 0))
+		-- a hill or tree in the way: rise until the whole animal is in view
+		local need = 0
+		while need < 7 do
+			local try = eye + Vector3.new(0, d * 0.12 * need, 0)
+			local low = pos + Vector3.new(0, size.Y * c * 0.2, 0)
+			if not workspace:Raycast(try, (mid - try) * 0.94, Aim.rayParams) and not workspace:Raycast(try, (low - try) * 0.9, Aim.rayParams) then break end
+			need += 1
+		end
+		if need == 7 then need = 3 end
+		local goal = d * 0.12 * need
+		lift = if goal > lift then lift + (goal - lift) * (1 - math.exp(-dt * 9)) else lift + (goal - lift) * (1 - math.exp(-dt * 1.2))
+		eye += Vector3.new(0, lift, 0)
+		local shot = CFrame.lookAt(eye, mid - Vector3.new(0, d * 0.015, 0))
+		Foliage.clear(eye, mid, math.max(size.Y, size.Z) * c * 0.5, dt)
+		CreatureView.clearStage(mid, eye, sp.length * c * 0.75)
 		return fromCF:Lerp(shot, Util.inOut(math.min(1, t / 0.55))), fromFov + (fov - fromFov) * math.min(1, t / 0.4)
 	end
 	Aim.take(frame)
@@ -154,6 +169,8 @@ function Reveal.play(v: CreatureView.View, cap: any, home: () -> Vector3)
 	Vfx.burst(centre, { n = 60, colors = { top.colors[1], top.colors[#top.colors], Color3.new(1, 1, 1) }, speed = len * 0.5, size = 0.8 + len * 0.018, life = 1, radius = len * 0.3, neon = true, home = home() })
 	while not done do task.wait() end
 	rays.destroy()
+	CreatureView.clearStage()
+	Foliage.restore()
 	CreatureView.giveRig(sp.id, rig)
 	CreatureView.energy(centre, home(), top.colors[1], 2.6 + cap.tier * 0.4, function() Audio.play("coin") end)
 	Cinema.skippable(false)

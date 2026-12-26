@@ -6,6 +6,7 @@ local Util = require(Shared.Util)
 local Skill = require(Shared.Skill)
 local Aim = require(script.Parent.Aim)
 local Audio = require(script.Parent.Audio)
+local Foliage = require(script.Parent.Foliage)
 local Vfx = require(script.Parent.Vfx)
 local Cinema = require(script.Parent.ui.Cinema)
 
@@ -85,6 +86,7 @@ function Cinematic.fly(f: Flight): boolean
 		local up = flatRight:Cross(heading)
 		local want = pos - heading * math.cos(az) * far + flatRight * math.sin(az) * far + up * (1.7 + 0.9 * u)
 		want = Cinematic.clear(pos, want)
+		Foliage.clear(want, pos, 0, dt)
 		local bank = math.clamp(-curve * math.cos(math.pi * s) * 13 * (1 - w), -13, 13)
 		roll += (bank - roll) * (1 - math.exp(-dt * 6))
 		local focus = pos + heading * (7 + 16 * u) * (1 - w * 0.6)
@@ -99,7 +101,7 @@ function Cinematic.fly(f: Flight): boolean
 		Cinema.distance(f.dist * s)
 		if t < cruise and t > ringAt then
 			ringAt = t + 0.13 - 0.05 * u
-			Vfx.ring(CFrame.lookAt(pos, pos + heading), 0.6, 4.5 + 4 * u, 0.4, Color3.new(1, 1, 1), 0.4)
+			Vfx.ring(CFrame.lookAt(pos, pos + heading), 0.4, 2.6 + 2.6 * u, 0.4, Color3.new(1, 1, 1), 0.2)
 		end
 		local due = math.floor(math.clamp((u - 0.22) / 0.62, 0, 1) * #f.lines + 1e-6)
 		while shown < due do
@@ -110,7 +112,7 @@ function Cinematic.fly(f: Flight): boolean
 		if t > cruise and not slowed then
 			slowed = true
 			Audio.play("slowmo")
-			Vfx.ring(CFrame.lookAt(pos, pos + heading), 1, 16, 0.7, f.color, 1.2)
+			Vfx.ring(CFrame.lookAt(pos, pos + heading), 1, 13, 0.7, f.color, 0.55)
 		end
 		return startCF:Lerp(shot, blend), lens:step(dt)
 	end)
@@ -122,6 +124,7 @@ function Cinematic.fly(f: Flight): boolean
 		Cinema.multiplier(f.lines[shown], running, shown)
 	end
 	proj.destroy()
+	Foliage.restore()
 	Cinema.speed(0)
 	Audio.bed("Flight", 0)
 	Cinema.distance(nil)

@@ -119,7 +119,7 @@ function suites.core()
 	Emu.mouse(ana, 1)
 	local t0 = Emu.now
 	Emu.run(1.5 * 0.53)
-	Emu.key(ana, Enum.KeyCode.R)
+	Emu.key(ana, Enum.KeyCode.R); Emu.step(1 / 60)
 	check("perfect window shortens the cooldown", Shot.reload < 1.5 * 0.75, Shot.reload)
 	while Shot.cooldown() < 1 do Emu.step(1 / 60) end
 	Emu.run(0.1)
@@ -130,7 +130,7 @@ function suites.core()
 	Emu.run(2)
 	Emu.mouse(ana, 1)
 	Emu.run(0.2)
-	Emu.key(ana, Enum.KeyCode.R)
+	Emu.key(ana, Enum.KeyCode.R); Emu.step(1 / 60)
 	check("early press is not perfect", Shot.reload == 1.5, Shot.reload)
 	Emu.run(2)
 	clean("reload")
@@ -252,10 +252,10 @@ local function reveals(from, to)
 		local tier = (i * 4) % 9 + 1
 		local b = D.shared("World").ById[sp.biome]
 		local y = if sp.medium == "ground" then D.shared("World").groundY(0, (b.z0 + b.z1) / 2) elseif sp.medium == "water" then -2 else 50
-		local done, under = false, 0
+		local done, under, hid, seen, view = false, 0, 0, 0, nil
 		Emu.as(ana, function()
 			Emu.task.spawn(function()
-				local view = { sp = sp, rig = CreatureView.takeRig(sp.id), cf = roblox.CFrame.new(0, y, (b.z0 + b.z1) / 2), yaw = 0 }
+				view = { sp = sp, rig = CreatureView.takeRig(sp.id), cf = roblox.CFrame.new(0, y, (b.z0 + b.z1) / 2), yaw = 0 }
 				Reveal.play(view, { species = sp.id, tier = tier, len = 10, bounty = 5, isNew = true, lines = {}, skill = 1 }, function() return V3.new(-100, 69, 42) end)
 				Aim.release()
 				done = true
@@ -266,8 +266,14 @@ local function reveals(from, to)
 			Emu.step(1 / 30); t += 1 / 30
 			local cp = ana.camera.CFrame.Position
 			if Aim.taken() and cp.Y < D.shared("World").groundY(cp.X, cp.Z) then under += 1 end
+			if Aim.taken() and view then
+				seen += 1
+				local body = view.rig.model:GetBoundingBox().Position
+				if Emu.workspace:Raycast(cp, (body - cp) * 0.9, Aim.rayParams) then hid += 1 end
+			end
 		end
 		check(("%s as %s in %.1fs, camera never underground"):format(sp.name, Skill.Tiers[tier].name, t), done and under == 0, under)
+			check(("%s in clear view for %d%% of it"):format(sp.name, 100 - hid / math.max(1, seen) * 100), hid / seen < 0.12)
 		Emu.run(0.5)
 	end
 	clean("reveals")
@@ -284,12 +290,19 @@ function suites.locked()
 	Emu.run(1.5)
 	D.scope(ana, true)
 	Emu.run(1.5)
-	local locked = D.find(ana, function(v) return v.sp.id == "Glaciermane" end)
-	local caps = p.stats.captures
-	if locked and D.track(ana, locked, 5) then
-		Emu.mouse(ana, 1); Emu.run(2)
-		check("locked biome creature is not captured", p.stats.captures == caps)
-	else print("        (no clear line to a locked creature this run)") end
+	local caps, tried = p.stats.captures, false
+	for _ = 1, 8 do
+		local locked = D.find(ana, function(v) return not State.data.biomes[v.sp.biome] and v.sp.medium ~= "water" end)
+		if locked and D.track(ana, locked, 4) then
+			local shots = p.stats.shots
+			Emu.mouse(ana, 1); Emu.run(2)
+			tried = p.stats.shots == shots + 1
+			break
+		end
+		Emu.run(1.5)
+	end
+	check("a shot at a locked creature was really taken", tried)
+	check("locked biome creature is not captured", p.stats.captures == caps)
 	clean("locked")
 end
 
@@ -523,7 +536,7 @@ function suites.gamepad()
 	Emu.change(pad, gp(Enum.KeyCode.Thumbstick2, V3.new(0.8, 0.2, 0))); Emu.run(0.5)
 	Emu.lift(pad, gp(Enum.KeyCode.Thumbstick2)); Emu.run(0.1)
 	check("gamepad: right stick aims", (pad.camera.CFrame.LookVector - y0).Magnitude > 0.05)
-	Emu.press(pad, gp(Enum.KeyCode.DPadUp)); check("gamepad: dpad zooms", GA.zoom > 0)
+	Emu.press(pad, gp(Enum.KeyCode.DPadUp)); Emu.step(1 / 60); check("gamepad: dpad zooms", GA.zoom > 0)
 	Emu.press(pad, gp(Enum.KeyCode.ButtonR2)); Emu.run(0.1)
 	check("gamepad: RT fires", GS.cooldown() < 1)
 	Emu.run(3)

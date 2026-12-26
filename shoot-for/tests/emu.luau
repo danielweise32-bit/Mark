@@ -686,13 +686,7 @@ local function makeEnv(scriptInst, s)
 		assert = assert, error = error, pcall = pcall, xpcall = xpcall, select = select, next = next, pairs = pairs, ipairs = ipairs, type = type, tostring = tostring, tonumber = tonumber, setmetatable = setmetatable, getmetatable = getmetatable, rawget = rawget, rawset = rawset, rawequal = rawequal, rawlen = rawlen, unpack = table.unpack,
 	}
 	for _, k in { "Vector3", "CFrame", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "BrickColor", "Rect", "Ray", "Font", "PhysicalProperties", "Region3" } do env[k] = roblox[k] end
-	-- Roblox resolves a vertical lookAt; this library returns NaN for it. Zero-length stays NaN, as in the engine.
-	env.CFrame = setmetatable({ lookAt = function(a, b, up)
-		local d = b - a
-		up = up or V3.yAxis
-		if d.Magnitude > 0 and d:Cross(up).Magnitude < d.Magnitude * 1e-4 then up = if math.abs(d.Unit.X) < 0.9 then V3.xAxis else V3.zAxis end
-		return CF.lookAt(a, b, up)
-	end }, { __index = CF })
+	env.CFrame = Emu.CFrame
 	env.require = function(m)
 		if not isInst(m) or m._class ~= "ModuleScript" then error("require expects a ModuleScript", 2) end
 		if s.modules[m] then if s.modules[m].loading then error("cyclic require of " .. m._name, 2) end; return s.modules[m].value end
@@ -779,6 +773,17 @@ function Emu.as(s, fn, ...) local old = side; side = s; local r = table.pack(pca
 
 -- Side that test code itself runs as (for calling into a client's modules directly).
 function Emu.active(s) side = s end
+
+-- The library's own CFrame.lookAt returns a wrong rotation, so it is replaced everywhere.
+Emu.CFrame = setmetatable({ lookAt = function(a, b, up)
+	local d = b - a
+	if d.Magnitude == 0 then return CF.new(0 / 0, 0 / 0, 0 / 0) end
+	local back = -d.Unit
+	up = up or V3.yAxis
+	if back:Cross(up).Magnitude < 1e-4 then up = if math.abs(back.X) < 0.9 then V3.xAxis else V3.zAxis end
+	local right = up:Cross(back).Unit
+	return CF.fromMatrix(a, right, back:Cross(right), back)
+end }, { __index = CF })
 
 local function rig(name, r15)
 	local m = rawNew("Model")

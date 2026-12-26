@@ -100,7 +100,7 @@ function Kit.bar(parent: Instance?, pos: UDim2, size: UDim2, colors: { Color3 })
 end
 
 -- Live 3D portrait of a real in-game model.
-function Kit.portrait(parent: Instance?, kind: "Creatures" | "Weapons", id: string, pos: UDim2, size: UDim2, silhouette: boolean?): ViewportFrame
+function Kit.portrait(parent: Instance?, kind: "Creatures" | "Weapons", id: string, pos: UDim2, size: UDim2, silhouette: boolean?, aspect: number?): ViewportFrame
 	local v = make("ViewportFrame", { BackgroundTransparency = 1, Position = pos, Size = size, Ambient = Color3.fromRGB(190, 196, 214), LightColor = Color3.fromRGB(255, 246, 226), LightDirection = Vector3.new(0.5, -1, 0.7) })
 	local model = (Assets:WaitForChild(kind) :: Instance):WaitForChild(id):Clone() :: any
 	model.Parent = v
@@ -108,8 +108,16 @@ function Kit.portrait(parent: Instance?, kind: "Creatures" | "Weapons", id: stri
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 24
 	local dir = if kind == "Weapons" then Vector3.new(1, 0.12, 0.12).Unit else Vector3.new(-0.72, 0.34, -1).Unit
-	local r = if kind == "Weapons" then ext.Z * 0.52 else ext.Magnitude * 0.47
-	cam.CFrame = CFrame.lookAt(cf.Position + dir * r / math.tan(math.rad(12)), cf.Position)
+	-- back off just far enough for the turned bounding box to touch the frame's nearest edge
+	local view = CFrame.lookAt(cf.Position + dir, cf.Position)
+	local half = Vector2.zero
+	local deep = 0
+	for _, c in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(-1, 1, 1) } do
+		local p = view:VectorToObjectSpace(cf:VectorToWorldSpace(ext * 0.5 * c))
+		half = half:Max(Vector2.new(math.abs(p.X), math.abs(p.Y)))
+		deep = math.max(deep, math.abs(p.Z))
+	end
+	cam.CFrame = CFrame.lookAt(cf.Position + dir * (math.max(half.Y, half.X / (aspect or 1)) * 0.94 / math.tan(math.rad(12)) + deep * 0.6), cf.Position)
 	cam.Parent = v
 	v.CurrentCamera = cam
 	if silhouette then v.ImageColor3 = Color3.fromRGB(18, 22, 44); v.Ambient = Color3.new(1, 1, 1) end

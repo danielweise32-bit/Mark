@@ -114,7 +114,7 @@ function Vfx.ring(cf: CFrame, r0: number, r1: number, time: number, color: Color
 		for _, bm in ring.beams do
 			bm.CurveSize0, bm.CurveSize1 = r * K, r * K
 			bm.Width0, bm.Width1 = w, w
-			bm.Transparency = NumberSequence.new(u ^ 2)
+			bm.Transparency = NumberSequence.new(0.25 + 0.75 * u * u)
 		end
 	end, function()
 		for _, bm in ring.beams do bm.Enabled = false end
@@ -230,7 +230,7 @@ function Vfx.projectile(weapon: any, scale: number): Projectile
 	for i = 1, 2 do
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Parent, a1.Parent = shell[i * 2 - 1], shell[i * 2 - 1]
-		a0.Position, a1.Position = Vector3.new(0, 0.28 * scale, 0), Vector3.new(0, -0.28 * scale, 0)
+		a0.Position, a1.Position = Vector3.new(0, 0.16 * scale, 0), Vector3.new(0, -0.16 * scale, 0)
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = a0, a1
 		t.Lifetime = 0.42
@@ -239,7 +239,7 @@ function Vfx.projectile(weapon: any, scale: number): Projectile
 		t.LightInfluence = 0
 		t.FaceCamera = true
 		t.Color = ColorSequence.new(weapon.core, weapon.glow)
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 1) })
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.4, 0.65), NumberSequenceKeypoint.new(1, 1) })
 		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.1) })
 		t.Parent = core
 		table.insert(extra, a0); table.insert(extra, a1); table.insert(extra, t)

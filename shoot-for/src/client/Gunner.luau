@@ -98,7 +98,7 @@ function Gunner.fire(self: any, reload: number, scoped: boolean?)
 	self.gadget:kick(20)
 	sound(self, "fire")
 	-- through the scope only a wisp of smoke is visible; the full blast would fill the glass
-	if scoped then Vfx.smoke(Gunner.muzzle(self).Position, Vector3.yAxis, 3, 0.5, Color3.fromRGB(230, 236, 246)) else Vfx.muzzle(Gunner.muzzle(self), w) end
+	if scoped then Vfx.smoke(Gunner.muzzle(self).Position, Vector3.yAxis, 4, 0.2, Color3.fromRGB(230, 236, 246)) else Vfx.muzzle(Gunner.muzzle(self), w) end
 	task.delay(0.16, function()
 		if self.id == w.id and self.model then Gunner.play(self, "reload", math.max(0.4, reload - 0.16), Anim.ReloadEvents) end
 	end)
@@ -268,7 +268,7 @@ function Gunner.update(self: any, dt: number, look: CFrame, aiming: boolean, vie
 
 	if self.isLocal then
 		if not self.arms then self.arms = { R = partArm(folder), L = partArm(folder) } end
-		local show = view > 0.45
+		local show = view > 0.45 and not self.hidden
 		if char then
 			local skin = char:FindFirstChildOfClass("BodyColors")
 			local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")

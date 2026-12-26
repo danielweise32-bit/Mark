@@ -136,7 +136,7 @@ function Cinema.card(cap: any, big: boolean)
 	if card then card:Destroy() end
 	local sp = Creatures.ById[cap.species]
 	local tier = Skill.Tiers[cap.tier]
-	local w, h = 400, 128
+	local w, h = 424, 128
 	local target = if big then UDim2.new(0.5, 0, 1, -76) else UDim2.new(1, -24, 0.3, 0)
 	local anchor = if big then Vector2.new(0.5, 1) else Vector2.new(1, 0)
 	local c = Kit.panel(root, target + (if big then UDim2.fromOffset(0, 240) else UDim2.fromOffset(440, 0)), UDim2.fromOffset(w, h), Kit.PANEL, 20, 4)
@@ -148,7 +148,7 @@ function Cinema.card(cap: any, big: boolean)
 	Kit.label(c, sp.rarity .. "  |  " .. string.format("%.1f studs long", cap.len), UDim2.fromOffset(128, 42), UDim2.fromOffset(260, 22), { size = 16, stroke = 2, align = Enum.TextXAlignment.Left, color = Creatures.RarityColor[sp.rarity] })
 	local parts = {}
 	for _, l in cap.lines do table.insert(parts, l.label:sub(1, 1) .. l.label:sub(2):lower() .. " x" .. l.mult) end
-	Kit.label(c, table.concat(parts, "   "), UDim2.fromOffset(128, 64), UDim2.fromOffset(264, 20), { size = 12, stroke = 1.6, align = Enum.TextXAlignment.Left, color = Color3.fromRGB(206, 220, 246) })
+	Kit.label(c, table.concat(parts, "   "), UDim2.fromOffset(128, 64), UDim2.fromOffset(286, 20), { size = if #cap.lines > 3 then 10 else 12, stroke = 1.6, align = Enum.TextXAlignment.Left, color = Color3.fromRGB(206, 220, 246) })
 	Kit.label(c, "+" .. Kit.short(cap.bounty) .. " coins", UDim2.fromOffset(128, 88), UDim2.fromOffset(170, 28), { size = 22, stroke = 3, align = Enum.TextXAlignment.Left, grad = Kit.YELLOW })
 	local badge = if cap.full then { "BAG FULL: SOLD", Kit.RED } elseif cap.isNew then { "NEW!", Kit.RED } elseif cap.isBest then { "RECORD!", Kit.PURPLE } else nil
 	if badge then

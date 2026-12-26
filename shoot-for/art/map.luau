@@ -372,6 +372,34 @@ local function plot(root, i)
 	local sp = b(m, DX, Y + 2.6, -4, 6, 0.3, 6, "FFFFFF", { t = 1, sh = false, n = "SpawnPad" })
 end
 
+-- Land beyond the cliffs, seen only from the high reveal cameras: stepped foothills running into a sea.
+local function outlands(root)
+	local m = K.model("Outlands", root)
+	for _, biome in World.Biomes do
+		local P = PAL[biome.id]
+		for _, s in { -1, 1 } do
+			if biome.id == "Celestial" then continue end
+			local x = HW + 80
+			for tier, top in { 58, 36, 14, -14 } do
+				local z = biome.z0
+				local deep = 0
+				while z > biome.z1 do
+					local len = math.min(z - biome.z1, pick({ 46, 68, 85 }))
+					local w = pick({ 44, 58, 74 })
+					local h = top + rnd(-5, 5)
+					b(m, s * (x + w / 2 - 10), (h - 50) / 2, z - len / 2, w + 20, h + 50, len, P.wall, { m = "Brick", sh = false })
+					b(m, s * (x + w / 2 - 9), h + 2, z - len / 2, w + 24, 4, len + 1, tier == 4 and "F2DC9A" or P.lip, { sh = false, st = 5, faces = { "Top" } })
+					if tier < 4 and biome.id == "Meadow" and rnd() < 0.6 then K.tree(m, s * (x + w * 0.6), h + 4, z - len / 2, rnd(1.5, 2.2), pick({ "green", "lime", "blossom" })) end
+					deep = math.max(deep, w)
+					z -= len
+				end
+				x += 44
+			end
+		end
+	end
+	for _, s in { -1, 1 } do for i = 0, 1 do b(m, s * 1000, -48, 400 - i * 2000, 2000, 6, 2000, "2F8FD8", { sh = false }) end end
+end
+
 function M.build(root)
 	K.seed(20260)
 	K.count = 0
@@ -382,6 +410,9 @@ function M.build(root)
 	marks.plots = K.count - n
 	local sky = K.model("Sky", root)
 	for i = 0, 21 do K.cloud(sky, (i % 2 == 0 and -1 or 1) * rnd(70, 330), rnd(170, 290), 120 - i * 88, rnd(1.6, 3.2)) end
+	n = K.count
+	outlands(root)
+	marks.outlands = K.count - n
 	marks.total = K.count
 	return marks
 end

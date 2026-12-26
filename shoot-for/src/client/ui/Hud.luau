@@ -150,6 +150,7 @@ function Hud.start()
 	local function scopeChanged(on: boolean)
 		-- slide the menus away; the glass owns the screen
 		Kit.tween(left, 0.25, { Position = UDim2.fromScale(if on then -0.3 else 0, 0) })
+		Kit.tween(card, 0.25, if on then { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16) } else { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16) })
 		labels()
 	end
 	Aim.onScope = scopeChanged
@@ -164,7 +165,7 @@ function Hud.start()
 		if current ~= w.id then
 			current = w.id
 			pic:ClearAllChildren()
-			Kit.portrait(pic, "Weapons", w.id, UDim2.new(), UDim2.fromScale(1, 1))
+			Kit.portrait(pic, "Weapons", w.id, UDim2.new(), UDim2.fromScale(1, 1), nil, 1.9)
 		end
 	end
 	State.on("equipped", weapon)
@@ -193,6 +194,11 @@ function Hud.start()
 		local cinematic = Aim.taken()
 		if gui.Enabled == cinematic then gui.Enabled = not cinematic end
 		if cinematic then return end
+		-- an open window gets the stage: only the coin panel and page buttons stay
+		if head.Visible == Aim.menuOpen then
+			local clear = not Aim.menuOpen
+			head.Visible, card.Visible, right.Visible = clear, clear, clear
+		end
 		local u = Shot.cooldown()
 		rFill.Size = UDim2.fromScale(math.max(0.06, u), 1)
 		zone.Visible = u < 1 and not Shot.tried
