@@ -2,7 +2,7 @@
 # Runs every playtest suite in parallel. Usage: LUNE=path/to/lune tests/run.sh [deferred] [suite...]
 cd "$(dirname "$0")/.."
 LUNE=${LUNE:-lune}; mode=""; [ "$1" = deferred ] && { mode=deferred; shift; }
-out=$(mktemp -d); suites=${*:-core captures menus reveals1 reveals2 locked biomes skip multi persist server touch gamepad}
+out=$(mktemp -d); suites=${*:-soak captures reveals1 reveals2 outage weapons biomes skip multi persist core menus locked server touch gamepad}
 printf '%s\n' $suites | xargs -P "$(nproc)" -I{} sh -c "timeout 300 '$LUNE' run tests/playtest.luau {} $mode > $out/{}.log 2>&1; echo \$? > $out/{}.code"
 bad=0
 for s in $suites; do

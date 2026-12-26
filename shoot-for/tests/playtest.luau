@@ -549,6 +549,93 @@ function suites.gamepad()
 	clean("gamepad")
 end
 
+function suites.weapons()
+	section("ALL NINE RIFLES")
+	stock(true)
+	local Weapons = D.shared("Weapons")
+	local all = {}
+	for _, w in Weapons.List do all[w.id] = 1 end
+	D.server("Data").put(ana.player, all, "weapons")
+	Emu.run(0.3)
+	for _, w in Weapons.List do
+		send(ana, "Equip", w.id); Emu.run(1.6)
+		local g = D.module(ana, "Gunner").localGunner()
+		local shown = g.id == w.id and g.model ~= nil and g.model.Parent ~= nil
+		D.scope(ana, true)
+		for _ = 1, 12 do ana.input.delta = V2.new(0, -300); Emu.step(1 / 60) end
+		local n = p.stats.shots
+		Emu.mouse(ana, 1); Emu.step(1 / 60)
+		local away = 0
+		local t0 = 0
+		while Shot.cooldown() < 1 and t0 < 4 do
+			Emu.step(1 / 60); t0 += 1 / 60
+			-- both hands must stay attached to the rifle or its moving parts throughout the reload
+			for _, h in { g.handR, g.handL } do away = math.max(away, (h - g.model:GetBoundingBox().Position).Magnitude) end
+		end
+		check(("%s: equips, fires, reloads in %.2fs, hands stay on it"):format(w.name, t0), shown and p.stats.shots == n + 1 and t0 < w.reload + 0.2 and away < 9, ("%s shots %d away %.1f"):format(tostring(shown), p.stats.shots - n, away))
+		D.scope(ana, false)
+	end
+	clean("rifles")
+end
+
+function suites.soak()
+	section("SOAK: NOTHING LEAKS")
+	stock(true)
+	local function count()
+		local n, by = 0, {}
+		for _, top in { Emu.workspace, ana.player.PlayerGui } do
+			for _, g in top._kids do
+				local k = 0
+				Emu.descend(g, function() k += 1 end)
+				by[g._name] = (by[g._name] or 0) + k + 1
+				n += k + 1
+			end
+		end
+		return n, by
+	end
+	local function rounds(k)
+		for _ = 1, k do
+			D.waitReady(ana)
+			if not Aim.scoped then D.scope(ana, true) end
+			local tgt = D.find(ana, function(v) return v.sp.biome ~= "Reef" end)
+			if tgt and D.track(ana, tgt, 3) then
+				Emu.mouse(ana, 1)
+				for _ = 1, 60 * 14 do Emu.step(1 / 60); if not Shot.busy and Shot.cooldown() >= 1 then break end end
+			end
+		end
+		D.waitReady(ana)
+		D.scope(ana, false)
+		Emu.run(5)
+	end
+	rounds(4)
+	local a, was = count()
+	rounds(6)
+	local b, now = count()
+	for k, v in now do if v ~= (was[k] or 0) then print(("        %s %d -> %d"):format(k, was[k] or 0, v)) end end
+	-- animal models are pooled per species, so a new species mix may add one; that has a ceiling
+	local rest = (b - now.CreatureModels) - (a - was.CreatureModels)
+	check("effects, rifles and interface do not grow", rest < 40, rest)
+	local models = #Emu.workspace.CreatureModels._kids
+	check("pooled animal models stay under the ceiling", models <= 55, models)
+	print("        " .. models .. " animal models after " .. p.stats.captures - 12 .. " captures")
+	clean("soak")
+end
+
+function suites.outage()
+	section("DATASTORE OUTAGE")
+	Emu.dataDown = true
+	local cat = Emu.join("Cat", 404)
+	Emu.run(45, 1 / 20)
+	check("no empty profile is handed out while saves cannot be read", D.profile(cat) == nil or Emu.kicked ~= nil, "loaded")
+	check("nobody already playing is disturbed", D.profile(ana) ~= nil)
+	D.server("Data").addCoins(ana.player, 777)
+	Emu.dataDown = false
+	Emu.run(150, 1 / 10)
+	local doc = Emu.stores["DataStoreShootFor_Profiles_v1"].data["p_101"]
+	check("autosave catches up once the service returns", doc and doc.data and doc.data.coins >= 777, doc and doc.data and doc.data.coins)
+	clean("outage")
+end
+
 if not suites[want] then error("unknown suite " .. want) end
 suites[want]()
 print(("\n%d passed, %d failed, %d warnings"):format(passed, failed, #Emu.warnings))

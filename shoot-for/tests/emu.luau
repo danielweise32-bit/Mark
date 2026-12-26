@@ -188,6 +188,7 @@ function MT.__newindex(o, k, v)
 		if d[4] == 1 then error(("Unable to assign property %s of %s. Property is read only"):format(k, o._class), 2) end
 		if not typeOk(d, v) then error(("invalid value for %s.%s: expected %s, got %s (%s)"):format(o._class, k, d[3], robloxTypeof(v), tostring(v)), 2) end
 		if badNumber(v) then error(("NaN or infinite value assigned to %s.%s on %s"):format(o._class, k, o._name), 2) end
+		if k == "CFrame" and o._def.is.BasePart and v.Y < -290 then error("part parked below FallenPartsDestroyHeight: " .. o._name, 2) end
 	end
 	local s = setters[k]
 	if s and s(o, v) then return end

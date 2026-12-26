@@ -96,7 +96,7 @@ function Reveal.play(v: CreatureView.View, cap: any, home: () -> Vector3)
 		eye += Vector3.new(0, lift, 0)
 		local shot = CFrame.lookAt(eye, mid - Vector3.new(0, d * 0.015, 0))
 		Foliage.clear(eye, mid, math.max(size.Y, size.Z) * c * 0.5, dt)
-		CreatureView.clearStage(mid, eye, sp.length * c * 0.75)
+		CreatureView.clearStage(mid, eye, sp.length * c * 0.95 + 5)
 		return fromCF:Lerp(shot, Util.inOut(math.min(1, t / 0.55))), fromFov + (fov - fromFov) * math.min(1, t / 0.4)
 	end
 	Aim.take(frame)

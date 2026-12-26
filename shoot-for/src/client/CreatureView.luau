@@ -99,7 +99,7 @@ local function inTheWay(p: Vector3): boolean
 	if not s then return false end
 	local line = s.eye - s.pos
 	local u = math.clamp((p - s.pos):Dot(line) / math.max(1, line:Dot(line)), 0, 1)
-	return (s.pos + line * u - p).Magnitude < s.r * (1 - 0.5 * u)
+	return (s.pos + line * u - p).Magnitude < s.r * (1 - 0.3 * u)
 end
 
 function CreatureView.all(): { [number]: View } return views end
@@ -114,7 +114,7 @@ local function update(v: View, dt: number, now: number, clock: number, camPos: V
 	v.yaw += diff * (1 - math.exp(-dt * (if v.startle > 0 then 14 else 6)))
 	local old = v.cf
 	v.cf = CFrame.new(cf.Position) * CFrame.fromOrientation(rx, v.yaw, rz)
-	v.rig.root.CFrame = if inTheWay(v.cf.Position) then v.cf + Vector3.new(0, -5000, 0) else v.cf
+	v.rig.root.CFrame = if inTheWay(v.cf.Position) then v.cf + Vector3.new(0, 9000, 0) else v.cf
 	v.walked += speed * dt
 	v.startle = math.max(0, v.startle - dt)
 	local look = 0
