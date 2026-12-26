@@ -37,7 +37,7 @@ function Kit.gradient(colors: { Color3 }, rot: number?): UIGradient
 	local keys = {}
 	if #colors == 1 then colors = { colors[1], colors[1] } end
 	for i, c in colors do keys[i] = ColorSequenceKeypoint.new((i - 1) / (#colors - 1), c) end
-	return make("UIGradient", { Color = ColorSequence.new(keys), Rotation = rot or 90 })
+	return make("UIGradient", { Color = ColorSequence.new(keys :: { ColorSequenceKeypoint }), Rotation = rot or 90 })
 end
 
 export type LabelOpts = { size: number?, color: Color3?, stroke: number?, align: Enum.TextXAlignment?, wrap: boolean?, grad: { Color3 }?, rot: number?, scaled: boolean? }
@@ -102,7 +102,7 @@ end
 -- Live 3D portrait of a real in-game model.
 function Kit.portrait(parent: Instance?, kind: "Creatures" | "Weapons", id: string, pos: UDim2, size: UDim2, silhouette: boolean?): ViewportFrame
 	local v = make("ViewportFrame", { BackgroundTransparency = 1, Position = pos, Size = size, Ambient = Color3.fromRGB(190, 196, 214), LightColor = Color3.fromRGB(255, 246, 226), LightDirection = Vector3.new(0.5, -1, 0.7) })
-	local model = Assets[kind]:WaitForChild(id):Clone()
+	local model = (Assets:WaitForChild(kind) :: Instance):WaitForChild(id):Clone() :: any
 	model.Parent = v
 	local cf, ext = model:GetBoundingBox()
 	local cam = Instance.new("Camera")
@@ -126,7 +126,7 @@ function Kit.counter(label: TextLabel, format: (number) -> string): Counter
 	local self: Counter
 	self = {
 		value = 0,
-		set = function(v, instant)
+		set = function(v: number, instant: boolean?)
 			local rise = v > goal * 1.02 + 2
 			goal = v
 			self.value = v

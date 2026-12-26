@@ -1,7 +1,6 @@
 --!strict
 -- Overlays for the flight camera and reveals: speed lines, letterbox, slammed type, multipliers.
 local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Skill = require(Shared.Skill)
 local Util = require(Shared.Util)

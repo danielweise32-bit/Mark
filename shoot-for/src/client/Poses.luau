@@ -16,7 +16,7 @@ export type Input = {
 }
 type Joint = { motor: Motor6D, base: CFrame, r: Vector3, rv: Vector3, p: Vector3, pv: Vector3, tr: Vector3, tp: Vector3, w: number, d: number }
 
-local LOOSE = { Ear = { 3.4, 0.35 }, Tail = { 3, 0.42 }, Scarf = { 2.4, 0.3 }, Trunk = { 2.6, 0.5 }, Fluke = { 4, 0.5 }, Eye = { 5, 0.4 }, Horn = { 5, 0.5 }, Dorsal = { 4, 0.5 }, Jaw = { 7, 0.6 }, Wing = { 6, 0.7 }, Head = { 5, 0.62 }, Neck = { 4.6, 0.65 } }
+local LOOSE: { [string]: { number } } = { Ear = { 3.4, 0.35 }, Tail = { 3, 0.42 }, Scarf = { 2.4, 0.3 }, Trunk = { 2.6, 0.5 }, Fluke = { 4, 0.5 }, Eye = { 5, 0.4 }, Horn = { 5, 0.5 }, Dorsal = { 4, 0.5 }, Jaw = { 7, 0.6 }, Wing = { 6, 0.7 }, Head = { 5, 0.62 }, Neck = { 4.6, 0.65 } }
 local sin, cos, abs, pi, max, min, clamp = math.sin, math.cos, math.abs, math.pi, math.max, math.min, math.clamp
 local V0 = Vector3.zero
 
@@ -138,7 +138,7 @@ function pose.pegasus(i: Input)
 	if k == "fly" or k == "glide" or k == "hover" then
 		-- gallops on air
 		local w = t * (if k == "glide" then 0.4 else 1.3)
-		for n, v in { FL = 0, FR = 0.18, BL = 0.5, BR = 0.68 } do local s = sin((w + v) * 2 * pi); set(n, s * 34 + (if n:sub(1, 1) == "F" then 16 else -16)); set(n .. "2", if n:sub(1, 1) == "F" then -34 + s * 20 else 30 - s * 16) end
+		for n, v in { FL = 0, FR = 0.18, BL = 0.5, BR = 0.68 } :: { [string]: number } do local s = sin((w + v) * 2 * pi); set(n, s * 34 + (if n:sub(1, 1) == "F" then 16 else -16)); set(n .. "2", if n:sub(1, 1) == "F" then -34 + s * 20 else 30 - s * 16) end
 		set("Body", if k == "glide" then -4 else 4 + a * 3, 0, 0, 0, -a * 0.8, 0); set("Neck", -6 - a * 4); set("Head", 4, i.look * 0.4); set("Tail", 34 + a * 10, sin(t * 3) * 10); set("Tail2", 18 - a * 12, sin(t * 3 - 1) * 16)
 	end
 end

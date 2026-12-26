@@ -100,7 +100,7 @@ function Audio.bed(name: string, level: number)
 	local s = beds[name]
 	if s then s.Volume = level end
 end
-local BEDS = {
+local BEDS: { [string]: { f: string, p: number, high: number } } = {
 	Meadow = { f = F.wind, p = 0.28, high = -20 }, Reef = { f = F.swim, p = 0.5, high = -12 }, Frostfall = { f = F.wind, p = 0.5, high = 2 }, Volcano = { f = F.boom, p = 0.12, high = -30 }, Celestial = { f = F.wind, p = 0.75, high = -6 }, Flight = { f = F.wind, p = 1.5, high = 4 },
 }
 function Audio.start()

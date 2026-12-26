@@ -2,7 +2,6 @@
 -- Scope overlay: a true circular window with darkened glass edge, fine reticle and range data.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Creatures = require(Shared.Creatures)
-local World = require(Shared.World)
 local State = require(script.Parent.Parent.State)
 local Kit = require(script.Parent.Kit)
 local make = Kit.make
@@ -56,6 +55,7 @@ function ScopeUi.start()
 	parts.fill, parts.strip = fill, strip
 	parts.range = Kit.label(sq, "", UDim2.fromScale(0.32, 0.895), UDim2.fromScale(0.36, 0.04), { size = 15, stroke = 2 })
 	parts.zoom = Kit.label(sq, "", UDim2.fromScale(0.4, 0.83), UDim2.fromScale(0.2, 0.035), { size = 17, stroke = 2 })
+	parts.breath = Kit.label(sq, "", UDim2.fromScale(0.3, 0.79), UDim2.fromScale(0.4, 0.035), { size = 14, stroke = 2 })
 	local function fit()
 		local h = workspace.CurrentCamera.ViewportSize.Y * 0.94
 		parts.mask.Thickness = math.ceil(h * 0.24)
@@ -116,5 +116,7 @@ function ScopeUi.target(view: any, dist: number?, range: number, zoom: number, b
 	end
 	return newLock
 end
-ScopeUi.World = World
+function ScopeUi.breath(left: number, holding: boolean)
+	parts.breath.Text = if holding then "STEADY " .. string.rep("|", math.ceil(left * 12)) elseif left < 0.99 then string.rep("|", math.ceil(left * 12)) else ""
+end
 return ScopeUi

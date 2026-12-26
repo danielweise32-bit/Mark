@@ -17,7 +17,8 @@ local EASE: { [string]: (number) -> number } = {
 }
 
 local function channel(keys: { Key }, name: string, u: number, zero: { number }): (number, number, number)
-	local a, b: any, any = nil, nil
+	local a: any = nil
+	local b: any = nil
 	for _, k in keys do
 		if (k :: any)[name] ~= nil then
 			if k.t <= u then a = k else b = k; break end

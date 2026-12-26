@@ -20,6 +20,8 @@ local Weapons = { List = list, ById = {} :: { [string]: Weapon } }
 for _, w in list do Weapons.ById[w.id] = w end
 
 function Weapons.range(w: Weapon, level: number): number return math.floor(w.range * (1 + 0.03 * (level - 1))) end
+-- Perfect reload: tap reload while the bolt is being pulled home. Verified on the server.
+Weapons.PerfectFrom, Weapons.PerfectTo, Weapons.PerfectScale = 0.44, 0.62, 0.72
 function Weapons.reload(w: Weapon, level: number): number return w.reload * (1 - 0.03 * (level - 1)) end
 function Weapons.power(w: Weapon, level: number): number return w.power * (1 + 0.05 * (level - 1)) end
 function Weapons.upgradeCost(w: Weapon, level: number): number

@@ -344,20 +344,20 @@ end
 
 local function plot(root, i)
 	local P = PAL.Meadow
-	local X, Y = World.plotX(i), World.PLATEAU_Y
+	local X, Y, DX = World.plotX(i), World.PLATEAU_Y, World.deckX(i)
 	local m = K.model("Plot" .. i, root); m:SetAttribute("Index", i)
 	local acc = ({ "E8434F", "FF9A2E", "FFD23F", "4CC95A", "3FA0E8", "A66BFF" })[i]
 	-- shooting deck: raised planks on braced posts, rope-bound rails with team colour
 	local D = K.model("Deck", m)
-	b(D, X, Y + 1, -3, 26, 2, 22, "8A5A35", { c = true, q = true }); for k = 0, 6 do b(D, X - 11.1 + k * 3.7, Y + 2.2, -3, 3.4, 0.6, 22.4, k % 2 == 0 and "C98D50" or "BB7F45", { c = true, q = true }) end
-	for kx = 0, 5 do for kz = 0, 4 do b(D, X - 10 + kx * 4, Y + 2.64, -11 + kz * 4, 2, 0.34, 2, kx % 2 == kz % 2 and "DDA465" or "D0955A", { sh = false }) end end
-	for _, s in { -1, 1 } do b(D, X + s * 11, Y - 12, -12, 2.4, 26, 2.4, "7A4A2A"); b(D, X + s * 11, Y - 4, -7, 1.6, 15, 1.6, "8A5A35", { r = { -42, 0, 0 } }); b(D, X + s * 12.4, Y + 4.4, -13.4, 1.6, 4.6, 1.6, "7A4A2A", { c = true }); b(D, X + s * 12.4, Y + 7, -13.4, 2.2, 0.8, 2.2, acc); b(D, X + s * 12.4, Y + 4.4, 3, 1.6, 4.6, 1.6, "7A4A2A", { c = true }); b(D, X + s * 12.4, Y + 7, 3, 2.2, 0.8, 2.2, acc); b(D, X + s * 12.4, Y + 5.6, -5, 0.8, 0.8, 16, "C98D50", { c = true }); b(D, X + s * 12.4, Y + 3.9, -5, 0.6, 0.6, 16, "A8713F") end
-	b(D, X, Y + 5, -13.4, 24, 0.9, 0.9, "C98D50", { c = true }); b(D, X, Y + 3.6, -13.4, 24, 0.6, 0.6, "A8713F", { c = true }); for k = -1, 1 do b(D, X + k * 6, Y + 3.9, -13.4, 1, 3, 1, "7A4A2A") end
-	b(D, X, Y + 7, -13.6, 26, 9, 0.6, "FFFFFF", { t = 1, c = true, sh = false, n = "Guard" })
-	for k = 0, 2 do b(D, X, Y + 0.4 + k * 0.7, 10.6 - k * 1.2, 12, 0.8, 1.6, "A8713F", { c = true }) end
+	b(D, DX, Y + 1, -3, 26, 2, 22, "8A5A35", { c = true, q = true }); for k = 0, 6 do b(D, DX - 11.1 + k * 3.7, Y + 2.2, -3, 3.4, 0.6, 22.4, k % 2 == 0 and "C98D50" or "BB7F45", { c = true, q = true }) end
+	for kx = 0, 5 do for kz = 0, 4 do b(D, DX - 10 + kx * 4, Y + 2.64, -11 + kz * 4, 2, 0.34, 2, kx % 2 == kz % 2 and "DDA465" or "D0955A", { sh = false }) end end
+	for _, s in { -1, 1 } do b(D, DX + s * 11, Y - 12, -12, 2.4, 26, 2.4, "7A4A2A"); b(D, DX + s * 11, Y - 4, -7, 1.6, 15, 1.6, "8A5A35", { r = { -42, 0, 0 } }); b(D, DX + s * 12.4, Y + 4.4, -13.4, 1.6, 4.6, 1.6, "7A4A2A", { c = true }); b(D, DX + s * 12.4, Y + 7, -13.4, 2.2, 0.8, 2.2, acc); b(D, DX + s * 12.4, Y + 4.4, 3, 1.6, 4.6, 1.6, "7A4A2A", { c = true }); b(D, DX + s * 12.4, Y + 7, 3, 2.2, 0.8, 2.2, acc); b(D, DX + s * 12.4, Y + 5.6, -5, 0.8, 0.8, 16, "C98D50", { c = true }); b(D, DX + s * 12.4, Y + 3.9, -5, 0.6, 0.6, 16, "A8713F") end
+	b(D, DX, Y + 5, -13.4, 24, 0.9, 0.9, "C98D50", { c = true }); b(D, DX, Y + 3.6, -13.4, 24, 0.6, 0.6, "A8713F", { c = true }); for k = -1, 1 do b(D, DX + k * 6, Y + 3.9, -13.4, 1, 3, 1, "7A4A2A") end
+	b(D, DX, Y + 7, -13.6, 26, 9, 0.6, "FFFFFF", { t = 1, c = true, sh = false, n = "Guard" })
+	for k = 0, 2 do b(D, DX, Y + 0.4 + k * 0.7, 10.6 - k * 1.2, 12, 0.8, 1.6, "A8713F", { c = true }) end
 	-- sandbag rest, target flag and an ammo crate
-	b(D, X - 8, Y + 3.4, -10.6, 4, 1.4, 2, "D9C08A"); b(D, X - 6.8, Y + 4.7, -10.6, 3, 1.2, 1.8, "E8D3A2"); b(D, X + 8.6, Y + 3.8, -9.8, 3.4, 2.4, 2.6, "7A4A2A"); b(D, X + 8.6, Y + 5.1, -9.8, 3.7, 0.5, 2.9, acc); b(D, X + 8.6, Y + 3.8, -11.2, 1.2, 1.2, 0.3, "FFD23F")
-	b(D, X - 12.4, Y + 12, 3, 0.6, 10, 0.6, "7A4A2A"); b(D, X - 12.4, Y + 17.2, 3, 1.1, 0.8, 1.1, "FFD23F"); for k = 0, 2 do b(D, X - 10.9 + k * 1.9, Y + 14.8, 3, 2, 3.6 - k * 0.8, 0.3, k % 2 == 0 and acc or "FFFFFF", { sh = false, tag = "Flag", attrs = { Phase = k * 0.8 } }) end
+	b(D, DX - 8, Y + 3.4, -10.6, 4, 1.4, 2, "D9C08A"); b(D, DX - 6.8, Y + 4.7, -10.6, 3, 1.2, 1.8, "E8D3A2"); b(D, DX + 8.6, Y + 3.8, -9.8, 3.4, 2.4, 2.6, "7A4A2A"); b(D, DX + 8.6, Y + 5.1, -9.8, 3.7, 0.5, 2.9, acc); b(D, DX + 8.6, Y + 3.8, -11.2, 1.2, 1.2, 0.3, "FFD23F")
+	b(D, DX - 12.4, Y + 12, 3, 0.6, 10, 0.6, "7A4A2A"); b(D, DX - 12.4, Y + 17.2, 3, 1.1, 0.8, 1.1, "FFD23F"); for k = 0, 2 do b(D, DX - 10.9 + k * 1.9, Y + 14.8, 3, 2, 3.6 - k * 0.8, 0.3, k % 2 == 0 and acc or "FFFFFF", { sh = false, tag = "Flag", attrs = { Phase = k * 0.8 } }) end
 	-- sanctuary: picket fence, gate arch, pond, feeding trough, shade tree
 	local S = K.model("Sanctuary", m)
 	b(S, X, Y + 0.12, 44, 35, 0.5, 58, "6FDB47", { c = true, q = true, st = 5 })
@@ -369,7 +369,7 @@ local function plot(root, i)
 	b(S, X, Y + 0.42, 14, 10, 0.3, 6, "F2A33A"); b(S, X, Y + 0.42, 75.6, 10, 0.3, 6, "F2A33A")
 	-- income kiosk: live coins-per-second sign sits here
 	b(S, X + 13.6, Y + 2.6, 68.6, 5, 5, 2.4, "7A4A2A", { c = true }); b(S, X + 13.6, Y + 5.5, 68.6, 6, 1, 3.4, acc); b(S, X + 13.6, Y + 2.8, 69.9, 4.4, 3.4, 0.3, "1F2740", { n = "IncomeSign" })
-	local sp = b(m, X, Y + 2.6, -4, 6, 0.3, 6, "FFFFFF", { t = 1, sh = false, n = "SpawnPad" })
+	local sp = b(m, DX, Y + 2.6, -4, 6, 0.3, 6, "FFFFFF", { t = 1, sh = false, n = "SpawnPad" })
 end
 
 function M.build(root)

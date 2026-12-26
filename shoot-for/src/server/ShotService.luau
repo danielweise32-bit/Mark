@@ -16,7 +16,7 @@ local PlotService = require(script.Parent.PlotService)
 local Players = game:GetService("Players")
 
 local Service = {}
-type Session = { last: number, streak: number, streakAt: number }
+type Session = { last: number, reload: number, tried: boolean, streak: number, streakAt: number }
 local sessions: { [Player]: Session } = {}
 
 local rayParams: RaycastParams
@@ -87,18 +87,18 @@ function Service.fire(player: Player, origin: Vector3, dir: Vector3, t: number, 
 	if not weapon or not level then return end
 	local session = sessions[player]
 	if not session then
-		session = { last = 0, streak = 0, streakAt = 0 }
+		session = { last = 0, reload = 0, tried = true, streak = 0, streakAt = 0 }
 		sessions[player] = session
 	end
 	-- claims, checked one at a time
-	if now - session.last < Weapons.reload(weapon, level) * Config.CooldownSlack then return end
+	if now - session.last < session.reload * Config.CooldownSlack then return end
 	if t < now - Config.ShotRewind or t > now + Config.ShotLead then t = math.clamp(t, now - Config.ShotRewind, now) end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not root or not hum or hum.Health <= 0 then return end
 	if (origin - (root.Position + Vector3.new(0, 1.8, 0))).Magnitude > Config.OriginSlack then return end
-	session.last = now
+	session.last, session.reload, session.tried = now, Weapons.reload(weapon, level), false
 	p.stats.shots += 1
 
 	local range = Weapons.range(weapon, level)
@@ -138,7 +138,7 @@ function Service.fire(player: Player, origin: Vector3, dir: Vector3, t: number, 
 		CreatureService.scare(endPos, 26)
 	end
 	Net.get("ShotResult"):FireClient(player, payload)
-	local fx = { who = player.UserId, weapon = weapon.id, from = origin, to = endPos, hit = payload.hit, species = payload.cap and payload.cap.species, tier = payload.cap and payload.cap.tier }
+	local fx = { id = best and payload.hit and best.id or nil, who = player.UserId, weapon = weapon.id, from = origin, to = endPos, hit = payload.hit, species = payload.cap and payload.cap.species, tier = payload.cap and payload.cap.tier }
 	for _, other in Players:GetPlayers() do
 		if other ~= player then Net.get("ShotFx"):FireClient(other, fx) end
 	end
@@ -147,6 +147,15 @@ end
 function Service.start()
 	local is = Guard.is
 	Guard.on("Fire", 3, 3, { is.vector, is.unit, is.time, is.number }, Service.fire)
+	-- one attempt per shot; the timing window is judged by the server's own clock
+	Guard.on("Reload", 4, 4, {}, function(player)
+		local s = sessions[player]
+		if not s or s.tried then return end
+		s.tried = true
+		local u = (workspace:GetServerTimeNow() - s.last) / s.reload
+		local slack = 0.05 / s.reload
+		if u > Weapons.PerfectFrom - slack and u < Weapons.PerfectTo + slack then s.reload *= Weapons.PerfectScale end
+	end)
 	Guard.on("Aim", 8, 8, { is.boolean }, function(player, aiming) player:SetAttribute("Aiming", aiming) end)
 	Players.PlayerRemoving:Connect(function(player) sessions[player] = nil end)
 end

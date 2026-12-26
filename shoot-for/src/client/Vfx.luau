@@ -284,7 +284,7 @@ function Vfx.projectile(weapon: any, scale: number): Projectile
 	}
 end
 
-function Vfx.muzzle(cf: CFrame, weapon: any, big: boolean)
+function Vfx.muzzle(cf: CFrame, weapon: any)
 	local dir = cf.LookVector
 	local s = if weapon.id == "MagmaCannon" then 1.7 else 1
 	Vfx.flash(cf.Position + dir * 0.6, weapon.core, 3.4 * s, 0.12)
@@ -313,7 +313,7 @@ function Vfx.start()
 			end
 		end
 		if #bits == 0 then return end
-		local parts, cfs = table.create(#bits), table.create(#bits)
+		local parts, cfs = {} :: { BasePart }, {} :: { CFrame }
 		for i = #bits, 1, -1 do
 			local b = bits[i]
 			b.life -= dt

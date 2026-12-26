@@ -36,7 +36,7 @@ World.Biomes = {
 	},
 	{
 		id = "Reef", name = "Crystal Reef", order = 2, z0 = -340, z1 = -680, floorY = -30, swimY = -2, price = 2500, needSpecies = 2,
-		color = Color3.fromRGB(56, 200, 255), objective = "Lead your shot. Swimmers never stop!",
+		color = Color3.fromRGB(56, 200, 255), objective = "Razorfins never stop. Track, then fire!",
 		mounds = { m(-70, -430, 26, 30, 11), m(76, -520, 24, 36, 11), m(-78, -610, 20, 26, 11), m(20, -590, 22, 16, 4), m(-20, -480, 26, 20, 3), m(40, -410, 18, 18, 4) },
 		caves = { cave(-1, -500), cave(1, -440), cave(-1, -560), cave(1, -610) },
 		blockers = { block(-66, -430, 26), block(74, -520, 26), block(-74, -610, 24) },
@@ -108,9 +108,14 @@ function World.plotX(index: number): number
 	return (index - (World.PLOTS + 1) / 2) * World.PLOT_WIDTH
 end
 
+-- Decks sit closer together than the lawns behind them, so all six look between the cliffs.
+function World.deckX(index: number): number
+	return (index - (World.PLOTS + 1) / 2) * 28
+end
+
 -- Where a player stands to shoot, facing down the valley.
 function World.deckCFrame(index: number): CFrame
-	return CFrame.new(World.plotX(index), World.PLATEAU_Y + 5.4, -6)
+	return CFrame.new(World.deckX(index), World.PLATEAU_Y + 5.4, -9)
 end
 
 -- Centre of the plot's sanctuary lawn.

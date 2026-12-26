@@ -11,6 +11,7 @@ local Net = require(Shared.Net)
 local Anim = require(script.Parent.WeaponAnim)
 local Vfx = require(script.Parent.Vfx)
 local Audio = require(script.Parent.Audio)
+local CreatureView = require(script.Parent.CreatureView)
 local Assets = ReplicatedStorage:WaitForChild("Assets")
 
 local Gunner = {}
@@ -53,7 +54,7 @@ function Gunner.setWeapon(self: any, id: string, silent: boolean?)
 	self.id = id
 	self.hidden = false
 	self.weapon = Weapons.ById[id]
-	local m = Assets.Weapons:WaitForChild(id):Clone()
+	local m = (Assets:WaitForChild("Weapons"):WaitForChild(id) :: Model):Clone() :: any
 	self.model = m
 	self.joints, self.atts, self.magParts = {}, {}, {}
 	for _, d in m:GetDescendants() do
@@ -86,7 +87,7 @@ function Gunner.eject(self: any)
 	Vfx.smoke(cf.Position, cf.RightVector, 2, 0.3, Color3.fromRGB(225, 232, 244))
 end
 
-function Gunner.fire(self: any, reload: number)
+function Gunner.fire(self: any, reload: number, scoped: boolean?)
 	local w = self.weapon
 	if not w then return end
 	local k = w.kick
@@ -96,11 +97,23 @@ function Gunner.fire(self: any, reload: number)
 	self.barrel:kick(17 * k)
 	self.gadget:kick(20)
 	sound(self, "fire")
-	Vfx.muzzle(Gunner.muzzle(self), w, false)
+	-- through the scope only a wisp of smoke is visible; the full blast would fill the glass
+	if scoped then Vfx.smoke(Gunner.muzzle(self).Position, Vector3.yAxis, 3, 0.5, Color3.fromRGB(230, 236, 246)) else Vfx.muzzle(Gunner.muzzle(self), w) end
 	task.delay(0.16, function()
 		if self.id == w.id and self.model then Gunner.play(self, "reload", math.max(0.4, reload - 0.16), Anim.ReloadEvents) end
 	end)
 end
+
+-- Perfect reload: keep the pose where it is and run the rest of the motion faster.
+function Gunner.hurry(self: any, remaining: number)
+	if self.track ~= "reload" or self.trackT >= self.trackD then return end
+	local u = self.trackT / self.trackD
+	self.trackD = math.max(0.12, remaining) / (1 - u)
+	self.trackT = u * self.trackD
+	self.gadget:kick(9)
+end
+
+function Gunner.busy(self: any): boolean return self.track == "equip" and self.trackT < self.trackD * 0.8 end
 
 function Gunner.muzzle(self: any): CFrame
 	local a = self.atts.Muzzle
@@ -211,7 +224,7 @@ function Gunner.update(self: any, dt: number, look: CFrame, aiming: boolean, vie
 
 	-- third person: held across the chest, raised to the shoulder when aiming
 	local flatLook = Vector3.new(look.LookVector.X, 0, look.LookVector.Z)
-	local base = root.CFrame
+	local base: any = root.CFrame
 	local ready = base * CFrame.new(0.5, 0.25 + math.sin(t * 2) * 0.03 + math.abs(math.sin(t * 9)) * 0.12 * bob, -1.15) * CFrame.Angles(rad(16), rad(26), rad(6 + math.sin(t * 9) * 3 * bob))
 	local shoulder = base:PointToWorldSpace(Vector3.new(0.55, 1.02, -0.5))
 	local dir = if flatLook.Magnitude > 0.01 then look.LookVector else base.LookVector
@@ -346,6 +359,8 @@ function Gunner.start()
 		end, function()
 			proj.destroy()
 			Vfx.flash(fx.to, w.glow, if fx.hit then 9 else 4, 0.3)
+			local v = fx.id and CreatureView.claim(fx.id)
+			if v then CreatureView.pop(v, fx.tier or 1, g and g.cf.Position or fx.from) end
 			if fx.hit then
 				Vfx.ring(CFrame.lookAt(fx.to, fx.from), 1, 14 + (fx.tier or 1) * 4, 0.6, Color3.new(1, 1, 1), 2)
 				Vfx.burst(fx.to, { n = 16, colors = { w.core, w.glow }, speed = 30, size = 0.9, life = 0.8 })

@@ -8,9 +8,13 @@ local Creatures = require(Shared.Creatures)
 local Motion = require(Shared.Motion)
 local World = require(Shared.World)
 local Net = require(Shared.Net)
+local Skill = require(Shared.Skill)
+local Util = require(Shared.Util)
+local Config = require(Shared.Config)
 local Poses = require(script.Parent.Poses)
 local State = require(script.Parent.State)
 local Vfx = require(script.Parent.Vfx)
+local Audio = require(script.Parent.Audio)
 
 export type View = { id: number, sp: Creatures.Species, vigor: number, seg: Motion.Segment, prev: Motion.Segment?, rig: any, cf: CFrame, yaw: number, acc: number, walked: number, startle: number, born: number, sparkle: number }
 local CreatureView = {}
@@ -18,13 +22,15 @@ local views: { [number]: View } = {}
 local pool: { [string]: { any } } = {}
 local folder: Folder
 local FAR = CFrame.new(0, 9000, 0)
-local gone: { [number]: { rig: any, sp: Creatures.Species, cf: CFrame, at: number } } = {} -- just captured, waiting for the cinematic to claim them
+-- Captured on the server, but the projectile is still on its way: the animal keeps living, on a
+-- private clock the flight camera can slow down, until someone claims its model.
+local gone: { [number]: { v: View, clock: number, rate: number, till: number } } = {}
 
 function CreatureView.takeRig(id: string): any
 	local list = pool[id]
 	local rig = list and table.remove(list)
 	if rig then return rig end
-	local model = Assets.Creatures:WaitForChild(id):Clone()
+	local model = (Assets:WaitForChild("Creatures"):WaitForChild(id) :: Model):Clone()
 	model.Parent = folder
 	return Poses.new(model)
 end
@@ -49,20 +55,29 @@ local function drop(id: number, keep: boolean)
 	local v = views[id]
 	if not v then return end
 	views[id] = nil
-	if keep then gone[id] = { rig = v.rig, sp = v.sp, cf = v.cf, at = os.clock() } else CreatureView.giveRig(v.sp.id, v.rig) end
+	if keep then gone[id] = { v = v, clock = workspace:GetServerTimeNow(), rate = 1, till = os.clock() + 1.2 } else CreatureView.giveRig(v.sp.id, v.rig) end
 end
 
--- The cinematic takes over the exact model the player was aiming at.
-function CreatureView.claim(id: number): (any, CFrame?)
+-- Keep a captured animal around for `time` seconds with its clock running at `rate`.
+function CreatureView.hold(id: number, rate: number, time: number): View?
+	if views[id] then drop(id, true) end
 	local g = gone[id]
-	if g then gone[id] = nil; return g.rig, g.cf end
+	if not g then return nil end
+	g.rate, g.till = rate, os.clock() + time
+	return g.v
+end
+-- Take over the exact model the player was aiming at.
+function CreatureView.claim(id: number): View?
+	local g = gone[id]
+	if g then gone[id] = nil; return g.v end
 	local v = views[id]
-	if v then views[id] = nil; return v.rig, v.cf end
-	return nil, nil
+	views[id] = nil
+	return v
 end
 
 function CreatureView.pick(origin: Vector3, dir: Vector3, range: number): (View?, number)
-	local best, bestD: (View?, number) = nil, range
+	local best: View? = nil
+	local bestD = range
 	for _, v in views do
 		local to = v.cf.Position - origin
 		local along = to:Dot(dir)
@@ -108,7 +123,7 @@ local function update(v: View, dt: number, now: number, clock: number, camPos: V
 		end
 	end
 	-- wakes, landings and hoof dust
-	if v.sp.medium == "water" and seg.k == "breach" and old.Y > -2 ~= (cf.Y > -2) then
+	if v.sp.medium == "water" and seg.k == "breach" and (old.Y > -2) ~= (cf.Y > -2) then
 		CreatureView.splash(Vector3.new(cf.X, World.Biomes[2].swimY or 0, cf.Z), v.sp.length * 0.25)
 	end
 end
@@ -116,6 +131,74 @@ end
 function CreatureView.splash(pos: Vector3, r: number)
 	Vfx.burst(pos, { n = 16, colors = { Color3.new(1, 1, 1), Color3.fromRGB(150, 230, 255), Color3.fromRGB(70, 190, 245) }, speed = 12 + r * 3.4, size = 0.6 + r * 0.16, life = 1, dir = Vector3.yAxis, spread = 0.6, grav = 46, drag = 0.4, radius = r * 0.5 })
 	Vfx.ring(CFrame.new(pos + Vector3.new(0, 0.5, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r * 0.4, r * 2.4, 1, Color3.new(1, 1, 1), r * 0.24)
+end
+
+-- Captured light flies home along an arc and bursts where it lands.
+function CreatureView.energy(from: Vector3, home: Vector3, color: Color3, size: number, done: (() -> ())?)
+	local orb, glow = Vfx.takePart(), Vfx.takePart()
+	orb.Material, glow.Material = Enum.Material.Neon, Enum.Material.Neon
+	orb.Color, glow.Color = Color3.new(1, 1, 1), color
+	glow.Transparency = 0.45
+	local d = (home - from).Magnitude
+	local mid = from:Lerp(home, 0.4) + Vector3.new(0, 14 + d * 0.16, 0)
+	local acc = 0
+	Vfx.over(math.clamp(0.35 + d / 900, 0.45, 1.1), function(u)
+		local e = u * u * (2 - u)
+		local p = from:Lerp(mid, e):Lerp(mid:Lerp(home, e), e)
+		local s = size * (1 - 0.6 * u)
+		orb.Size, glow.Size = Vector3.one * s, Vector3.one * s * 1.8
+		orb.CFrame, glow.CFrame = CFrame.new(p) * CFrame.Angles(u * 14, u * 9, 0), CFrame.new(p) * CFrame.Angles(u * -8, u * 11, 1)
+		acc += 1
+		if acc % 2 == 0 then Vfx.burst(p, { n = 1, colors = { color, Color3.new(1, 1, 1) }, speed = 3, size = s * 0.6, life = 0.5, neon = true }) end
+	end, function()
+		Vfx.givePart(orb); Vfx.givePart(glow)
+		Vfx.ring(CFrame.new(home) * CFrame.Angles(math.pi / 2, 0, 0), 0.5, 5, 0.4, color, 0.7)
+		if done then done() end
+	end)
+end
+
+-- Quick capture: bubble, one elastic growth spurt to its real size, then off to the sanctuary.
+function CreatureView.pop(v: View, tier: number, home: Vector3, done: (() -> ())?)
+	local rig, sp = v.rig, v.sp
+	local cf = CFrame.new(v.cf.Position) * CFrame.fromOrientation(0, v.yaw, 0)
+	local goal = Skill.visualLength(sp.length, tier, Config.MaxVisualLength) / sp.length
+	local colors = Skill.Tiers[tier].colors
+	local mid = Vector3.new(0, sp.hit[1].Y, 0)
+	local shell = Vfx.takePart()
+	shell.Shape = Enum.PartType.Ball
+	shell.Material = Enum.Material.Neon
+	shell.Color = colors[1]
+	shell.Transparency = 0.72
+	Audio.play("bubble")
+	local t, grown = 0, false
+	Vfx.each(function(dt)
+		t += dt
+		local kind = "captured"
+		local scale = 1 - 0.12 * math.sin(math.min(1, t / 0.28) * math.pi)
+		if t < 0.28 then
+			shell.Size = Vector3.one * sp.length * (0.5 + 0.8 * Util.outBack(math.min(1, t / 0.2)))
+			shell.CFrame = CFrame.new(cf.Position + mid)
+		else
+			if not grown then
+				grown = true
+				Vfx.givePart(shell)
+				Vfx.dustRing(cf.Position, sp.length * goal * 0.45, colors[#colors])
+				Audio.play("grow", 1.25 - tier * 0.05, 0.7)
+			end
+			kind = "celebrate"
+			scale = 1 + (goal - 1) * Util.outElastic(math.clamp((t - 0.28) / 0.55, 0, 1))
+		end
+		local out = math.clamp((t - 1.05) / 0.25, 0, 1)
+		if out > 0 then scale *= 1 - 0.94 * Util.inCubic(out) end
+		Poses.setScale(rig, math.max(0.05, scale))
+		rig.root.CFrame = cf * CFrame.new(mid * (1 - math.min(1, scale)))
+		Poses.update(rig, dt, sp.rig, { kind = kind, t = t, w = t * 2, air = false, vy = 0, look = 0, u = math.clamp((t - 0.28) / 0.8, 0, 1) })
+		if out < 1 then return false end
+		CreatureView.giveRig(sp.id, rig)
+		Vfx.burst(cf.Position + mid, { n = 18, colors = colors, speed = 18, size = 0.8, life = 0.6, neon = true })
+		CreatureView.energy(cf.Position + mid, home, colors[1], 1.6 + tier * 0.3, done)
+		return true
+	end)
 end
 
 function CreatureView.start()
@@ -154,9 +237,11 @@ function CreatureView.start()
 			end
 		end
 		for id, g in gone do
-			if clock - g.at > 2 then
+			g.clock += dt * g.rate
+			update(g.v, dt * math.max(0.15, g.rate), g.clock, clock, camPos)
+			if clock > g.till then
 				gone[id] = nil
-				CreatureView.giveRig(g.sp.id, g.rig)
+				CreatureView.giveRig(g.v.sp.id, g.v.rig)
 			end
 		end
 	end)

@@ -4,7 +4,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = {}
 -- client -> server requests (all rate limited and validated in server/Guard)
-Net.Requests = { "Ready", "Fire", "Buy", "Equip", "Upgrade", "Unlock", "Place", "Store", "Sell", "BuySlot", "PlaceBest", "Setting", "Aim" }
+Net.Requests = { "Ready", "Fire", "Reload", "Buy", "Equip", "Upgrade", "Unlock", "Place", "Store", "Sell", "BuySlot", "PlaceBest", "Setting", "Aim" }
 -- server -> client facts
 Net.Events = { "State", "Creatures", "ShotResult", "ShotFx", "Toast", "Sanctuary" }
 
