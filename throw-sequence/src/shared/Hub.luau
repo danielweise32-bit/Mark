@@ -147,7 +147,8 @@ function Hub.new(parent: any): any
 	for i = 0, 4 do
 		T:box(-13 + i * 0.01, 0.1, -77 + i * 1.4, 13, 0.2 + i * 0.01, -75.6 + i * 1.4, hex("FFE27A"), NEON, 0.3 + i * 0.14)
 	end
-	sign(T.parent, at(0, 22.2, -72.3), 24, 6.4, { { text = "THROW!", h = 1, color = hex("FFE27A") } })
+	-- it turns to the camera, so it hangs far enough in front to stay clear of the stone
+	sign(T.parent, at(0, 21.4, -63), 22, 6.4, { { text = "THROW!", h = 1, color = hex("FFE27A") } })
 
 	------------------------------------------------------------ pads
 	local P = S:sub(Kit.folder("Pads", root))
