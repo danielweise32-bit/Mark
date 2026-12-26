@@ -70,6 +70,9 @@ function Fx.new(playerGui: any)
 		Icons.clover(f, 1, true)
 		self.clovers[i] = { frame = f, alive = false }
 	end
+	self.big = plain(self.cloverUnder.inst, 60)
+	self.big.BackgroundTransparency = 1
+	Icons.clover(self.big, 1, true)
 	self.gems = {}
 	for i = 1, 16 do
 		local f = plain(cg.inst, 50 + i)
@@ -248,6 +251,16 @@ function Fx:clover(o: any, under: boolean?)
 		p.frame.Parent = if under then self.cloverUnder.inst else self.cloverGroup.inst
 	end
 end
+-- The one clover that comes straight at the camera; size 0 hides it.
+function Fx:giant(size: number, x: number, y: number, turn: number)
+	local k = self.under.scale
+	self.big.Visible = size > 0
+	if size > 0 then
+		self.big.Position = UDim2.fromOffset(x * k, y * k)
+		self.big.Size = UDim2.fromOffset(size * k, size * k)
+		self.big.Rotation = turn
+	end
+end
 function Fx:gem(o: any)
 	local p = free(self.gems)
 	if p then
@@ -355,21 +368,12 @@ function Fx:clear()
 			p.frame.Visible = false
 		end
 	end
+	self.big.Visible = false
 	self:flash(Color3.new(1, 1, 1), 0)
 	self:fade(0)
 	self:setBars(0)
 	self:setVignette(nil, 0)
 	self:setRays(nil, 0)
-end
--- Ends only the falling pieces that are still in the air.
-function Fx:settle(out: number)
-	for _, pool in { self.clovers, self.gems, self.paper, self.sparks } do
-		for _, p in pool do
-			if p.alive then
-				p.life = math.min(p.life, p.age + out)
-			end
-		end
-	end
 end
 
 return Fx

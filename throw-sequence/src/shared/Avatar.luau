@@ -68,6 +68,11 @@ function Avatar.new(parent: any)
 	limb("torso", function()
 		Kit.block(m, V(0, 3, 0), V(1.98, 2, 1), black)
 		Kit.block(m, V(0, 2.02, 0), V(2, 0.05, 1.02), hex("2A2030"))
+		-- teal scarf hanging down the front
+		Kit.block(m, V(0.02, 3.86, -0.53), V(0.62, 0.2, 0.08), hex("35C6D6"))
+		Kit.block(m, CFrame.new(0.06, 3.32, -0.54) * CFrame.Angles(0, 0, 0.06), V(0.4, 1, 0.05), hex("35C6D6"))
+		Kit.block(m, CFrame.new(0.05, 3.46, -0.57) * CFrame.Angles(0, 0, 0.5), V(0.4, 0.07, 0.02), hex("241A4A"))
+		Kit.block(m, CFrame.new(0.05, 3.3, -0.57) * CFrame.Angles(0, 0, -0.5), V(0.38, 0.06, 0.02), hex("241A4A"))
 	end)
 	for _, s in { { "legL", -0.5 }, { "legR", 0.5 } } do
 		limb(s[1], function()
@@ -95,12 +100,15 @@ function Avatar.new(parent: any)
 		end)
 	end
 	limb("head", function()
-		Kit.block(m, V(0, 4.62, -0.05), V(1.15, 1.15, 1.1), hex("E8D8D0"))
-		-- face, for the reverse shot
-		Kit.block(m, V(-0.26, 4.62, -0.61), V(0.2, 0.26, 0.02), hex("2A1A26"))
-		Kit.block(m, V(0.26, 4.62, -0.61), V(0.2, 0.26, 0.02), hex("2A1A26"))
 		local hair, hair2, blue = hex("12060D"), hex("10050B"), hex("101F40")
+		Kit.block(m, V(0, 4.62, -0.05), V(1.15, 1.15, 1.1), hair)
 		Kit.ball(m, V(-0.12, 4.66, 0.02), 1.5, hair)
+		-- the fringe hides the face
+		Kit.ball(m, V(-0.06, 4.62, -0.26), 1.3, hair2)
+		for i = 0, 6 do
+			local u = -0.62 + i * 0.18
+			Kit.triangle(m, V(u - 0.2, 4.9, -0.8 + math.abs(u) * 0.2), V(u + 0.2, 4.9, -0.8 + math.abs(u) * 0.2), V(u * 1.12 + (i % 2) * 0.06, 3.9 - (i % 3) * 0.12, -0.78 + math.abs(u) * 0.2), 0.06, if i % 2 == 0 then hair else hex("1A0E18"))
+		end
 		local function fan(z: number, c: Vector3, pts: any, color: Color3, t: number)
 			for i = 1, #pts do
 				local a, b = pts[i], pts[i % #pts + 1]
@@ -207,7 +215,7 @@ function Avatar.new(parent: any)
 			local n = V(-d.Z, 0, d.X)
 			local y = 4.95 + rng:NextNumber(-0.1, 0.2)
 			local base = V(-0.1, y, 0) + d * 0.6
-			local low = if d.Z < -0.3 then 4.45 else 3.75
+			local low = if d.Z < -0.3 then 4.05 else 3.75
 			local tip = V(-0.1, low + rng:NextNumber(-0.15, 0.2), 0) + d * rng:NextNumber(0.72, 0.84)
 			Kit.triangle(m, base + n * 0.24, base - n * 0.24, tip, 0.1, if i % 3 == 0 then blue else hair)
 		end

@@ -4,35 +4,59 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "ThrowSequence": { "$path": "src/shared" }
+      "ThrowSequence": {
+        "$path": "src/shared"
+      }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "ThrowClient": { "$path": "src/client" }
+        "ThrowClient": {
+          "$path": "src/client"
+        }
       }
     },
     "Players": {
       "$className": "Players",
-      "$properties": { "CharacterAutoLoads": false }
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
     },
     "Workspace": {
       "$className": "Workspace",
-      "$properties": { "StreamingEnabled": false },
-      "$attributes": { "ThrowPreview": false }
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "$attributes": {
+        "ThrowPreview": false
+      }
     },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "Ambient": [0.88, 0.88, 0.88],
-        "OutdoorAmbient": [0.88, 0.88, 0.88],
+        "Ambient": [
+          0.88,
+          0.88,
+          0.88
+        ],
+        "OutdoorAmbient": [
+          0.88,
+          0.88,
+          0.88
+        ],
         "Brightness": 0.7,
         "ClockTime": 13,
         "GeographicLatitude": 0,
         "GlobalShadows": false,
         "EnvironmentDiffuseScale": 0,
         "EnvironmentSpecularScale": 0
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
       }
     }
   }

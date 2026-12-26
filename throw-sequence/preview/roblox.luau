@@ -1023,6 +1023,21 @@ function api.stats()
 	return string.format("live=%d connections=%d waiting=%d errors=%d | %s", n, connections, #waiting, #errors, table.concat(s, " "))
 end
 function api.read(name) local v = workspace:GetAttribute(name) return if v == nil then "" else tostring(v) end
+-- Parts under each folder, for keeping an eye on the budget.
+function api.census()
+	local out = {}
+	local function count(o) local n = if o:IsA("BasePart") then 1 else 0 for _, c in o:GetChildren() do n += count(c) end return n end
+	local function walk(o, depth, path)
+		for _, c in o:GetChildren() do
+			if c:IsA("Folder") or c:IsA("Model") then
+				local n = count(c)
+				if n > 300 then table.insert(out, path .. c.Name .. " " .. n) if depth < 3 then walk(c, depth + 1, path .. "  ") end end
+			end
+		end
+	end
+	walk(workspace, 0, "")
+	return table.concat(out, "\n")
+end
 -- Every label a player could read right now, and where the camera is.
 function api.texts()
 	local out = {}

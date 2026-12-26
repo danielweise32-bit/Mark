@@ -267,6 +267,11 @@ function Avatar.new(parent: any)
 	limb("torso", function()
 		Kit.block(m, V(0, 3, 0), V(1.98, 2, 1), black)
 		Kit.block(m, V(0, 2.02, 0), V(2, 0.05, 1.02), hex("2A2030"))
+		-- teal scarf hanging down the front
+		Kit.block(m, V(0.02, 3.86, -0.53), V(0.62, 0.2, 0.08), hex("35C6D6"))
+		Kit.block(m, CFrame.new(0.06, 3.32, -0.54) * CFrame.Angles(0, 0, 0.06), V(0.4, 1, 0.05), hex("35C6D6"))
+		Kit.block(m, CFrame.new(0.05, 3.46, -0.57) * CFrame.Angles(0, 0, 0.5), V(0.4, 0.07, 0.02), hex("241A4A"))
+		Kit.block(m, CFrame.new(0.05, 3.3, -0.57) * CFrame.Angles(0, 0, -0.5), V(0.38, 0.06, 0.02), hex("241A4A"))
 	end)
 	for _, s in { { "legL", -0.5 }, { "legR", 0.5 } } do
 		limb(s[1], function()
@@ -294,12 +299,15 @@ function Avatar.new(parent: any)
 		end)
 	end
 	limb("head", function()
-		Kit.block(m, V(0, 4.62, -0.05), V(1.15, 1.15, 1.1), hex("E8D8D0"))
-		-- face, for the reverse shot
-		Kit.block(m, V(-0.26, 4.62, -0.61), V(0.2, 0.26, 0.02), hex("2A1A26"))
-		Kit.block(m, V(0.26, 4.62, -0.61), V(0.2, 0.26, 0.02), hex("2A1A26"))
 		local hair, hair2, blue = hex("12060D"), hex("10050B"), hex("101F40")
+		Kit.block(m, V(0, 4.62, -0.05), V(1.15, 1.15, 1.1), hair)
 		Kit.ball(m, V(-0.12, 4.66, 0.02), 1.5, hair)
+		-- the fringe hides the face
+		Kit.ball(m, V(-0.06, 4.62, -0.26), 1.3, hair2)
+		for i = 0, 6 do
+			local u = -0.62 + i * 0.18
+			Kit.triangle(m, V(u - 0.2, 4.9, -0.8 + math.abs(u) * 0.2), V(u + 0.2, 4.9, -0.8 + math.abs(u) * 0.2), V(u * 1.12 + (i % 2) * 0.06, 3.9 - (i % 3) * 0.12, -0.78 + math.abs(u) * 0.2), 0.06, if i % 2 == 0 then hair else hex("1A0E18"))
+		end
 		local function fan(z: number, c: Vector3, pts: any, color: Color3, t: number)
 			for i = 1, #pts do
 				local a, b = pts[i], pts[i % #pts + 1]
@@ -406,7 +414,7 @@ function Avatar.new(parent: any)
 			local n = V(-d.Z, 0, d.X)
 			local y = 4.95 + rng:NextNumber(-0.1, 0.2)
 			local base = V(-0.1, y, 0) + d * 0.6
-			local low = if d.Z < -0.3 then 4.45 else 3.75
+			local low = if d.Z < -0.3 then 4.05 else 3.75
 			local tip = V(-0.1, low + rng:NextNumber(-0.15, 0.2), 0) + d * rng:NextNumber(0.72, 0.84)
 			Kit.triangle(m, base + n * 0.24, base - n * 0.24, tip, 0.1, if i % 3 == 0 then blue else hair)
 		end
@@ -623,15 +631,20 @@ local THROW_RANGE = 82 -- studs between camera and projectile in flight
 -- limb angles over the wind-up, spin and release; frame, then torso / arms / legs
 local POSES = {
 	{ 73, torso = { 0, 0, 0 }, armL = { 0, 0, 0 }, armR = { 0, 0, 0 }, legL = { 0, 0, 0 }, legR = { 0, 0, 0 }, head = { 0, 0, 0 } },
-	{ 78, torso = { -0.2, 0, 0 }, armL = { 0.2, 0, -0.1 }, armR = { 0.1, 0, 0.1 }, legL = { 0.1, 0, 0 }, legR = { -0.1, 0, 0 }, head = { 0.1, 0, 0 } },
-	{ 82, torso = { -0.7, 0, 0.1 }, armL = { -0.7, 0, -0.4 }, armR = { 0.9, 0, 0.2 }, legL = { 0.3, 0, -0.1 }, legR = { -0.35, 0, 0.1 }, head = { -0.3, 0, 0 } },
-	{ 90, torso = { -0.62, 0.1, 0.1 }, armL = { -0.5, 0, -0.7 }, armR = { 1.2, 0, 0.1 }, legL = { 0.4, 0, -0.15 }, legR = { -0.5, 0, 0.15 }, head = { -0.4, 0, 0 } },
-	{ 95, torso = { -0.85, 0, 0.1 }, armL = { 0.9, 0, -0.9 }, armR = { 1.25, 0, 0.35 }, legL = { 0.3, 0, -0.15 }, legR = { -0.4, 0, 0.15 }, head = { -0.7, 0, 0 } },
-	{ 98, torso = { -0.35, 0, -0.15 }, armL = { 0.3, 0, -1.9 }, armR = { 0.5, 0, 0.5 }, legL = { 0.1, 0, -0.15 }, legR = { -0.2, 0, 0.15 }, head = { -0.2, 0, 0.1 } },
-	{ 101, torso = { -0.25, 0, -0.3 }, armL = { 0.3, 0, -2.2 }, armR = { 0.2, 0, 0.55 }, legL = { 0.1, 0, -0.2 }, legR = { -0.2, 0, 0.25 }, head = { 0, 0, 0.1 } },
-	{ 103, torso = { -0.25, 0, -0.2 }, armL = { 0.3, 0, -1.9 }, armR = { 0.1, 0, 0.65 }, legL = { 0.1, 0, -0.2 }, legR = { -0.25, 0, 0.3 }, head = { 0, 0, 0 } },
-	{ 105, torso = { -0.3, 0, 0.35 }, armL = { 0.1, 0, -1 }, armR = { 0.1, 0, 0.75 }, legL = { 0.1, 0, -0.2 }, legR = { -0.3, 0, 0.35 }, head = { 0, 0, -0.1 } },
-	{ 107, torso = { -0.2, 0, 0.38 }, armL = { 0.1, 0, -0.5 }, armR = { 0.3, 0, 1 }, legL = { 0.2, 0, -0.2 }, legR = { -0.35, 0, 0.4 }, head = { 0, 0, -0.1 } },
+	{ 78.3, torso = { 0, 0, 0 }, armL = { 0, 0, 0 }, armR = { 0, 0, 0 }, legL = { 0, 0, 0 }, legR = { 0, 0, 0 }, head = { 0, 0, 0 } },
+	{ 80, torso = { 0.04, 0.03, 0.56 }, armL = { -0, -0, -0.2 }, armR = { 1.2, -0.08, 0.06 }, legL = { 0.5, 0, -0.2 }, legR = { -0.3, 0, 0.2 }, head = { 0.05, 0, 0.02 } },
+	{ 82, torso = { -0.73, -0.08, -0.16 }, armL = { 0.6, 0, -0.2 }, armR = { 1.7, -0, 0.22 }, legL = { 0.3, 0, -0.1 }, legR = { -0.35, 0, 0.1 }, head = { -0.39, 0.03, 0.14 } },
+	{ 84, torso = { -0.72, 0.06, -0.35 }, armL = { 0.6, 0, -0.2 }, armR = { 1, 0, 0 }, legL = { 0.3, 0, -0.1 }, legR = { -0.4, 0, 0.1 }, head = { -0.37, 0.19, -0.01 } },
+	{ 86, torso = { -0.26, 0.03, -0.29 }, armL = { 0.6, 0, -0.2 }, armR = { 0.6, 0, 0 }, legL = { 0.35, 0, -0.15 }, legR = { -0.45, 0, 0.15 }, head = { -0.2, 0.18, -0.1 } },
+	{ 88, torso = { -0.35, -0.05, 0.09 }, armL = { 0.6, 0, -0.2 }, armR = { 0.2, 0, 0.1 }, legL = { 0.4, 0, -0.15 }, legR = { -0.5, 0, 0.15 }, head = { -0.78, -0.07, -0.1 } },
+	{ 90, torso = { -0.69, 0.18, 0.05 }, armL = { 0.5, 0.02, 0.46 }, armR = { 0.91, 0.02, 0.33 }, legL = { 0.4, 0, -0.15 }, legR = { -0.5, 0, 0.15 }, head = { -0.36, 0.02, 0.81 } },
+	{ 92, torso = { -0.65, 0.11, 0.22 }, armL = { 1.34, 0.05, 0.31 }, armR = { 1.18, -0.01, 0.51 }, legL = { 0.35, 0, -0.15 }, legR = { -0.45, 0, 0.15 }, head = { -0.19, 0.29, 0.1 } },
+	{ 94, torso = { -0.67, -0.02, 0.01 }, armL = { 1.35, 0.05, 0.29 }, armR = { -0.09, 0.29, 1.31 }, legL = { 0.3, 0, -0.15 }, legR = { -0.4, 0, 0.15 }, head = { -0.24, 0.44, 0.25 } },
+	{ 96, torso = { 0.07, 0.01, -0.09 }, armL = { -1.35, 0.06, -1.18 }, armR = { 1.36, 0.08, 0.63 }, legL = { 0.9, 0, -0.1 }, legR = { -0.25, 0, 0.15 }, head = { 0.03, 0.04, -0.26 } },
+	{ 99, torso = { -0.34, -0.21, -0.13 }, armL = { 0.54, -0.02, -2.73 }, armR = { -0.35, 0.03, 0.18 }, legL = { 0.1, 0, -0.2 }, legR = { -0.2, 0, 0.2 }, head = { 0.01, -0.34, -0.29 } },
+	{ 102, torso = { -0.26, -0.09, -0.17 }, armL = { 0.57, 0.07, -2.06 }, armR = { 0.37, 0.01, 0.07 }, legL = { 0.1, 0, -0.2 }, legR = { -0.25, 0, 0.3 }, head = { 0.08, -0.09, -0.06 } },
+	{ 105, torso = { -0.14, 0.01, 0.34 }, armL = { 0.4, 0, -0.6 }, armR = { -0.62, -0.01, 0.36 }, legL = { 0.1, 0, -0.2 }, legR = { -0.3, 0, 0.35 }, head = { -0.03, -0.1, -0.59 } },
+	{ 107, torso = { -0.09, -0.08, 0.62 }, armL = { 0.44, -0.01, -0.34 }, armR = { -0.96, 0, 0.35 }, legL = { 0.2, 0, -0.2 }, legR = { -0.35, 0, 0.4 }, head = { -0.04, 0.02, -0.66 } },
 	{ 108, torso = { -0.2, 0, 0.38 }, armL = { 0.1, 0, -0.5 }, armR = { 0.5, 0, 1.45 }, legL = { 0.2, 0, -0.2 }, legR = { -0.4, 0, 0.4 }, head = { 0, 0, -0.1 } },
 	{ 109, torso = { -0.2, 0, -0.1 }, armL = { -0.3, 0, -0.3 }, armR = { 2.7, 0, -0.7 }, legL = { 0.4, 0, 0 }, legR = { -0.6, 0, 0.1 }, head = { 0, 0, 0 } },
 	{ 111, torso = { -0.6, -0.25, 0 }, armL = { -0.6, 0, -0.5 }, armR = { 1, 0, 0 }, legL = { 0.5, 0, 0 }, legR = { -0.7, 0, 0 }, head = { 0.1, 0, 0 } },
@@ -662,20 +675,30 @@ local function poseAt(f: number): any
 	end
 	return out
 end
-local SPIN = curve({ { 76, 0 }, { 82, -1.222 }, { 86, -1.396 }, { 88, -1.1 }, { 90, -0.96 }, { 92, -0.698 }, { 95, 0 }, { 97, 1.396 }, { 99, 2.88 }, { 101, 3.229 }, { 103, 3.491 }, { 104, 3.979 }, { 105, 4.328 }, { 107, 4.852 }, { 108, 5.149 }, { 109, 5.934 }, { 111, 6.283 }, { 116, 6.283 } })
+local SPIN = curve({ { 78.3, 0 }, { 80, -2.16 }, { 82, -1.51 }, { 84, -1.35 }, { 86, -1.3 }, { 88, -0.67 }, { 90, -0.63 }, { 92, -0.71 }, { 94, -0.52 }, { 96, 1.03 }, { 99, 2.47 }, { 102, 3.27 }, { 105, 4.35 }, { 107, 4.69 }, { 108, 5.149 }, { 109, 5.934 }, { 111, 6.283 }, { 116, 6.283 } })
 -- where along the lane the item is while the camera is still turning
 local LAUNCH = curve({ { 108.4, 4 }, { 109, -12 }, { 110, -45 }, { 111, -95 }, { 112, -124 } })
+local OPENING_HAZE = 0.11
+-- a little behind the held item, so that the glow falls on the grass and not on the hand
+local ITEM_GLOW = V(-2.22, 0.45, 0.06)
 local POOL_COLOR = Timeline.linear({ { 500, 0.2 }, { 508, 0.32 }, { 513, 0.42 }, { 521, 0.8 }, { 530, 0.94 }, { 566, 0.95 } })
+-- one clover flies right past the camera
+local GIANT_X = curve({ { 40, 509 }, { 42, 515 }, { 44, 500 }, { 45, 440 }, { 47, 340 }, { 48, 250 } })
+local GIANT_Y = curve({ { 40, 520 }, { 42, 560 }, { 44, 594 }, { 45, 618 }, { 47, 660 }, { 48, 700 } })
+local GIANT_TURN = curve({ { 40, 10 }, { 43, 0 }, { 45, -10 }, { 46, -34 }, { 47, -45 } })
 local SPLASH = curve({ { 289.4, 0 }, { 290, 4 }, { 291, 8 }, { 292, 16 }, { 293, 34 }, { 294, 62 }, { 300, 70 } })
-local CROUCH = curve({ { 78, 0 }, { 84, -0.55 }, { 88, -0.6 }, { 93, -0.45 }, { 97, 0 }, { 104, -0.25 }, { 108, -0.1 }, { 112, -0.2 }, { 116, 0 } })
+local CROUCH = curve({ { 78.3, 0 }, { 80, 0.26 }, { 82, -0.27 }, { 84, -0.39 }, { 86, -0.3 }, { 88, 0.09 }, { 90, -0.27 }, { 92, -0.6 }, { 94, -0.68 }, { 96, -0.69 }, { 99, -0.15 }, { 102, -0.01 }, { 105, 0.27 }, { 107, -0.19 }, { 109, -0.1 }, { 112, -0.2 }, { 116, 0 } })
+-- steps to the side and back, in studs
+local STEP_X = curve({ { 78.3, 0 }, { 80, 0.07 }, { 82, -0.23 }, { 84, -0.34 }, { 86, -0.4 }, { 88, -0.5 }, { 90, 0.18 }, { 92, 0.52 }, { 94, 0.22 }, { 96, 0.18 }, { 99, 0.8 }, { 102, 0.6 }, { 105, 0.03 }, { 107, 0.03 }, { 109, 0 } })
+local STEP_Z = curve({ { 78.3, 0 }, { 80, -0 }, { 82, 0.21 }, { 84, 0.22 }, { 86, 0.08 }, { 88, 0.6 }, { 90, 0.9 }, { 92, 1.6 }, { 94, 1.62 }, { 96, 0.17 }, { 99, 0.03 }, { 102, 0.55 }, { 105, 0.21 }, { 107, 0.19 }, { 109, 0 } })
 
 -- the camera's heading while it circles the avatar: 180 looks down the lane, 0 at the plaza
-local WHIP = curve({ { 86, 172 }, { 87, 120 }, { 88, 65 }, { 89, 36 }, { 90, 21 }, { 92, 13 }, { 95, 12.5 }, { 99, 15 }, { 101, 15.5 }, { 103, 25.5 }, { 104, 52 }, { 105, 67 }, { 107, 96 }, { 108, 104 }, { 109, 112.6 }, { 110, 124 }, { 111, 141.5 }, { 112, 153 }, { 113, 164 }, { 114, 172 }, { 115, 177 }, { 117, 180 } })
+local WHIP = curve({ { 86, 170.3 }, { 87, 138 }, { 88, 65 }, { 89, 36 }, { 90, 21 }, { 92, 13 }, { 95, 12.5 }, { 99, 15 }, { 101, 15.5 }, { 103, 25.5 }, { 104, 52 }, { 105, 67 }, { 107, 96 }, { 108, 104 }, { 109, 112.6 }, { 110, 124 }, { 111, 141.5 }, { 112, 153 }, { 113, 164 }, { 114, 172 }, { 115, 177 }, { 117, 180 } })
 local WHIP_TILT = curve({ { 86, -8 }, { 88, -6 }, { 90, -5.8 }, { 99, -5.6 }, { 101, -7 }, { 103, -7.8 }, { 105, -10 }, { 107, -10.9 }, { 109, -11.3 }, { 110, -10.5 }, { 111, -9.3 }, { 112, -7.9 }, { 113, -6.1 }, { 114, -4.6 }, { 115, -3.5 }, { 118, -2 } })
-local WHIP_DIST = curve({ { 86, 5.4 }, { 88, 3.4 }, { 90, 4.2 }, { 92, 4.9 }, { 95, 5.7 }, { 99, 5.5 }, { 101, 5.2 }, { 103, 4.9 }, { 104, 5.8 }, { 105, 6.3 }, { 107, 8.2 }, { 108, 8.9 }, { 109, 10.1 }, { 110, 10.4 }, { 111, 9.1 } })
+local WHIP_DIST = curve({ { 86, 5.4 }, { 87, 3.6 }, { 88, 2.3 }, { 90, 4.2 }, { 92, 4.9 }, { 95, 5.7 }, { 99, 5.5 }, { 101, 5.2 }, { 103, 4.9 }, { 104, 5.8 }, { 105, 6.3 }, { 107, 8.2 }, { 108, 8.9 }, { 109, 10.1 }, { 110, 10.4 }, { 111, 9.1 } })
 local WHIP_LIFT = curve({ { 86, 5.7 }, { 88, 5 }, { 90, 4.3 }, { 99, 4.5 }, { 101, 4.9 }, { 103, 4.7 }, { 105, 5.5 }, { 111, 5.6 } })
 -- where the avatar stands across the picture, 0 to 1
-local WHIP_X = curve({ { 86, 0.34 }, { 88, 0.5 }, { 90, 0.54 }, { 92, 0.49 }, { 99, 0.5 }, { 103, 0.5 }, { 104, 0.43 }, { 105, 0.41 }, { 107, 0.44 }, { 108, 0.4 }, { 109, 0.45 }, { 110, 0.525 }, { 111, 0.475 } })
+local WHIP_X = curve({ { 86, 0.34 }, { 87, 0.02 }, { 88, 0.6 }, { 90, 0.54 }, { 92, 0.49 }, { 99, 0.5 }, { 103, 0.5 }, { 104, 0.43 }, { 105, 0.41 }, { 107, 0.44 }, { 108, 0.4 }, { 109, 0.45 }, { 110, 0.525 }, { 111, 0.475 } })
 
 local function heading(a: number, p: number): CFrame
 	return CFrame.lookAt(Vector3.zero, V(math.sin(a) * math.cos(p), math.sin(p), math.cos(a) * math.cos(p)))
@@ -793,9 +816,9 @@ function Show:aim()
 	self.world:showAurochs(false)
 	self.world:resetFade()
 	self.glow.Transparency = 1
-	self:light(0)
+	self:light(0.3, hex("FFE23A"), ITEM_GLOW)
 	self:splashAt(0, 0)
-	self.sky:setHaze(1)
+	self.sky:setHaze(OPENING_HAZE)
 	self.sky:setClouds(true)
 	self.stage = nil
 	self.last = 0
@@ -803,7 +826,7 @@ function Show:aim()
 	self.camera.FieldOfView = Config.OPENING_FOV
 	self.camera.CFrame = Config.OPENING_CAMERA
 end
--- Soft glow of the travelling item, 0 to 1.
+-- Soft glow of the item, 0 to 1.
 function Show:light(a: number, color: Color3?, p: Vector3?)
 	for i, b in self.halo do
 		b.Transparency = 1 - a * (0.24 - 0.045 * i)
@@ -895,13 +918,14 @@ function Show:throwPart(f: number)
 	end)
 	local rng = fx.rng
 	-- clovers boil up round the avatar and drift apart
-	self:during(f, 31, 40, 0.3, function(i)
+	self:during(f, 31, 40, 0.32, function(i)
 		local a = rng:NextNumber(-math.pi, 0) * 0.98 - 0.03
-		local speed = rng:NextNumber(500, 3300)
-		fx:clover({ x = 580 + rng:NextNumber(-150, 210), y = 640 + rng:NextNumber(-90, 60), vx = math.cos(a) * speed * 1.15, vy = math.sin(a) * speed * 0.8, drag = 4.4, g = 40, rot = rng:NextNumber(-40, 40), spin = rng:NextNumber(-50, 50), size = rng:NextNumber(40, 74) + 84 * rng:NextNumber(0, 1) ^ 2, life = rng:NextNumber(0.6, 1.25), grow = 0.12, out = 0.3 }, true)
+		local speed = rng:NextNumber(800, 3300)
+		fx:clover({ x = 580 + rng:NextNumber(-150, 210), y = 640 + rng:NextNumber(-90, 60), vx = math.cos(a) * speed * 1.15, vy = math.sin(a) * speed * 0.8, drag = 4.4, g = 40, rot = rng:NextNumber(-40, 40), spin = rng:NextNumber(-50, 50), size = rng:NextNumber(48, 84) + 76 * rng:NextNumber(0, 1) ^ 2, life = rng:NextNumber(0.6, 1.25), grow = 0.08, out = 0.3 }, true)
 	end)
-	self:cue(f, 38, function()
-		fx:ring(hex("FFF0C0"), 260, 640, 0.42, 3, 400, 0.6)
+	fx:giant(if f > 40 and f < 47.9 then 1750 / (48.3 - f) else 0, GIANT_X(f), GIANT_Y(f), GIANT_TURN(f))
+	self:cue(f, 38.7, function()
+		fx:ring(hex("F2B04A"), 40, 690, 0.22, 6, 364, 0.95)
 	end)
 	self:during(f, 42, 84, 0.62, function(i)
 		local side = if i % 3 == 0 then 0 elseif i % 3 == 1 then -1 else 1
@@ -914,22 +938,25 @@ function Show:throwPart(f: number)
 	end)
 
 	-- light: a warm swell, then a green flash on PERFECT!
-	local warm = smooth(f, 30.5, 34) * (1 - 0.45 * smooth(f, 44, 56))
-	local surge = pulse(f, 41, 7, 6)
-	self.glow.Transparency = 1 - 0.27 * smooth(f, 30.5, 36) * (1 - smooth(f, 114, 118))
-	self:tone(0, 0, Color3.new(1, 1, 1 - 0.1 * surge))
-	fx:flash(if f < 58 then hex("FFE95A") else hex("4CF06A"), if f < 58 then 0.22 * surge + 0.05 * warm else 0.4 * pulse(f, 60, 9, 1.4))
+	local surge = if f < 42 then pulse(f, 39, 99, 0.7) else 1 - smooth(f, 42, 53)
+	self.glow.Transparency = 1 - 0.62 * smooth(f, 30.2, 31.6) * (1 - 0.6 * smooth(f, 54, 80)) * (1 - smooth(f, 114, 118))
+	self:tone(0, 0, Color3.new(1, 1, 1))
+	fx:flash(if f < 58 then hex("FFC53C") else hex("4CF06A"), if f < 58 then 0.3 * surge else 0.4 * pulse(f, 60, 9, 1.4))
 	hud:setGlow(0.5 * smooth(f, 30.5, 34) * (1 - smooth(f, 86, 89)), if f < 61 then hex("FFE27A") else hex("C8F48A"))
 	if f < 59.5 then
 		hud:setPromptTint(smooth(f, 30.5, 33))
 	end
 	hud:setPlaqueDim(smooth(f, 30, 31.5))
-	self:cue(f, 48.5, function()
+	self:cue(f, 39.6, function()
 		hud.plaque:show(false)
+	end)
+	self:cue(f, 45.4, function()
 		hud.spent:show(true)
 	end)
-	if f < 49 then
-		hud:setPlaquePop(1 + 0.24 * pulse(f, 32, 4, 2) - 0.03 * smooth(f, 36, 44))
+	if f < 39.6 then
+		hud:setPlaquePop(1 + 0.24 * pulse(f, 32, 4, 2) - 0.07 * smooth(f, 35, 38))
+	elseif f < 60 then
+		hud:setPlaquePop(0.5 + 0.52 * smooth(f, 45.6, 49.6) - 0.02 * smooth(f, 51, 55))
 	end
 
 	self:cue(f, 59.5, function()
@@ -951,14 +978,16 @@ function Show:throwPart(f: number)
 	end)
 	local corner = smooth(f, 111, 116)
 	hud.corner:setZoom(1 - 0.6 * corner, 60, 640)
-	hud.tr:setZoom(1 - 0.6 * corner, 1240, 30)
+	if f > 60 then
+		hud.tr:setZoom(1 - 0.6 * corner, 1240, 30)
+	end
 	self:cue(f, 115.5, function()
 		hud:hideAll()
 	end)
 
 	-- avatar
 	if f < 110.7 then
-		local root = Avatar.HOME * CFrame.new(0, CROUCH(f), 0) * CFrame.Angles(0, SPIN(f), 0)
+		local root = Avatar.HOME * CFrame.new(STEP_X(f), CROUCH(f), STEP_Z(f)) * CFrame.Angles(0, SPIN(f), 0)
 		avatar:set(root, poseAt(f))
 		avatar:twinkle(f / 30, f < 73)
 		avatar:setGlow(smooth(f, 58, 64))
@@ -976,11 +1005,7 @@ function Show:throwPart(f: number)
 	-- camera
 	local cf
 	if f < 86 then
-		-- it leans in over the shoulder during the wind-up
-		local k = smooth(f, 77, 86)
-		cf = Config.OPENING_CAMERA:Lerp(whipCamera(86), k * 0.9) * CFrame.Angles(0, 0, 0.05 * k)
-	elseif f < 87 then
-		cf = (Config.OPENING_CAMERA:Lerp(whipCamera(86), 0.9) * CFrame.Angles(0, 0, 0.05)):Lerp(whipCamera(87), f - 86)
+		cf = Config.OPENING_CAMERA:Lerp(whipCamera(86), smooth(f, 84.6, 86))
 	else
 		cf = whipCamera(math.min(f, 112))
 		if f > 110.5 then
@@ -1006,10 +1031,10 @@ function Show:throwPart(f: number)
 		if f >= 108.6 then
 			local origin = V(Config.LANE_X, 5, 7.4 + 5.6 * smooth(f, 110, 111))
 			local under = cf * CFrame.new(0, -5.4, -8.5)
-			local tail = origin:Lerp(under.Position, smooth(f, 112.4, 115.5))
+			local tail = origin:Lerp(under.Position, smooth(f, 113, 116.2))
 			local up = cf.Position - (p + tail) / 2
 			local blue = f < 109.6
-			self.trail:lay(p, tail, up, 1.5 + 0.5 * smooth(f, 111, 115), f, if blue then hex("4AA4EC") else nil, 0.42)
+			self.trail:lay(p, tail, up, 1 + smooth(f, 112.5, 116), f, if blue then hex("4AA4EC") else nil, 0.42)
 		end
 	end
 end
@@ -1315,6 +1340,9 @@ function Show:stepThrow(dt: number)
 	end
 	if f < 124.5 or self.last < 124.5 then
 		self:throwPart(f)
+	end
+	if f < 124.5 then
+		self.sky:setHaze(OPENING_HAZE + (1 - OPENING_HAZE) * smooth(f, 88, 110))
 	end
 	if f >= 108.6 and self.last < 339 then
 		self:flightPart(math.min(f, 339))
@@ -1659,6 +1687,9 @@ function Fx.new(playerGui: any)
 		Icons.clover(f, 1, true)
 		self.clovers[i] = { frame = f, alive = false }
 	end
+	self.big = plain(self.cloverUnder.inst, 60)
+	self.big.BackgroundTransparency = 1
+	Icons.clover(self.big, 1, true)
 	self.gems = {}
 	for i = 1, 16 do
 		local f = plain(cg.inst, 50 + i)
@@ -1837,6 +1868,16 @@ function Fx:clover(o: any, under: boolean?)
 		p.frame.Parent = if under then self.cloverUnder.inst else self.cloverGroup.inst
 	end
 end
+-- The one clover that comes straight at the camera; size 0 hides it.
+function Fx:giant(size: number, x: number, y: number, turn: number)
+	local k = self.under.scale
+	self.big.Visible = size > 0
+	if size > 0 then
+		self.big.Position = UDim2.fromOffset(x * k, y * k)
+		self.big.Size = UDim2.fromOffset(size * k, size * k)
+		self.big.Rotation = turn
+	end
+end
 function Fx:gem(o: any)
 	local p = free(self.gems)
 	if p then
@@ -1944,21 +1985,12 @@ function Fx:clear()
 			p.frame.Visible = false
 		end
 	end
+	self.big.Visible = false
 	self:flash(Color3.new(1, 1, 1), 0)
 	self:fade(0)
 	self:setBars(0)
 	self:setVignette(nil, 0)
 	self:setRays(nil, 0)
-end
--- Ends only the falling pieces that are still in the air.
-function Fx:settle(out: number)
-	for _, pool in { self.clovers, self.gems, self.paper, self.sparks } do
-		for _, p in pool do
-			if p.alive then
-				p.life = math.min(p.life, p.age + out)
-			end
-		end
-	end
 end
 
 return Fx
@@ -4130,8 +4162,8 @@ Timeline.LUCK = linear({ { 113, 1 }, { 115, 5.1 }, { 117, 9.4 }, { 119, 12.04 },
 -- first frame of each area's label, in Zones order
 Timeline.LABELS = { 108.5, 111.5, 114.5, 116.5, 119.5, 122.5, 125.5, 128.5, 132.5, 136.5, 141.5, 146.5, 152.5, 159.5, 173.5, 191.5, 209.5, 234.5, 261.5 }
 
-Timeline.CAMERA_Z = curve({ { 110, -2 }, { 111, -12 }, { 112, -42 }, { 113, -92 }, { 114, -148 }, { 115, -205 }, { 116, -258 }, { 117, -312 }, { 118, -372 }, { 119, -440 }, { 120, -514 }, { 121, -618 }, { 123, -793 }, { 126, -1032 }, { 128, -1202 }, { 130, -1402 }, { 133, -1645 }, { 136, -1914 }, { 140, -2302 }, { 143, -2568 }, { 145, -2741 }, { 149, -3085 }, { 151, -3269 }, { 157, -3833 }, { 174, -5276 }, { 192, -6896 }, { 206, -8353 }, { 234, -10785 }, { 260, -13086 }, { 268, -13819 }, { 270, -13993 }, { 278, -14600 }, { 280, -14875 }, { 282, -15090 }, { 284, -15270 }, { 286, -15424 }, { 287, -15525 }, { 288, -15630 }, { 289, -15721 }, { 290, -15729 }, { 291, -15733 }, { 292, -15728 }, { 294, -15723 }, { 296, -15717.5 }, { 300, -15713 }, { 304, -15709 }, { 312, -15708 } })
-Timeline.CAMERA_Y = curve({ { 111, 14 }, { 112, 24 }, { 118, 31 }, { 121, 31 }, { 125, 36 }, { 129, 41 }, { 133, 50 }, { 137, 57 }, { 141, 62 }, { 149, 67 }, { 158, 71 }, { 198, 71 }, { 206, 68 }, { 214, 65 }, { 222, 61 }, { 230, 57 }, { 236, 53 }, { 243, 47 }, { 250, 40 }, { 257, 33 }, { 264, 28 }, { 270, 21.5 }, { 274, 16.5 }, { 278, 11 }, { 282, 8 }, { 286, 2.9 }, { 288, 1 }, { 290, -1.5 } })
+Timeline.CAMERA_Z = curve({ { 110, -2 }, { 111, -8 }, { 112, -18 }, { 113, -38 }, { 114, -92 }, { 115, -145 }, { 116, -208 }, { 117, -264 }, { 118, -328 }, { 119, -412 }, { 120, -508 }, { 121, -618 }, { 123, -793 }, { 126, -1032 }, { 128, -1202 }, { 130, -1402 }, { 133, -1645 }, { 136, -1914 }, { 140, -2302 }, { 143, -2568 }, { 145, -2741 }, { 149, -3085 }, { 151, -3269 }, { 157, -3833 }, { 174, -5276 }, { 192, -6896 }, { 206, -8353 }, { 234, -10785 }, { 260, -13086 }, { 268, -13819 }, { 270, -13993 }, { 278, -14600 }, { 280, -14875 }, { 282, -15090 }, { 284, -15270 }, { 286, -15424 }, { 287, -15525 }, { 288, -15630 }, { 289, -15721 }, { 290, -15729 }, { 291, -15733 }, { 292, -15728 }, { 294, -15723 }, { 296, -15717.5 }, { 300, -15713 }, { 304, -15709 }, { 312, -15708 } })
+Timeline.CAMERA_Y = curve({ { 111, 7 }, { 114, 6 }, { 115, 8 }, { 116, 14 }, { 117, 24 }, { 118, 31 }, { 121, 31 }, { 125, 36 }, { 129, 41 }, { 133, 50 }, { 137, 57 }, { 141, 62 }, { 149, 67 }, { 158, 71 }, { 198, 71 }, { 206, 68 }, { 214, 65 }, { 222, 61 }, { 230, 57 }, { 236, 53 }, { 243, 47 }, { 250, 40 }, { 257, 33 }, { 264, 28 }, { 270, 21.5 }, { 274, 16.5 }, { 278, 11 }, { 282, 8 }, { 286, 2.9 }, { 288, 1 }, { 290, -1.5 } })
 -- pixel row of the horizon, from which the camera's pitch follows
 Timeline.HORIZON = curve({ { 112, 338 }, { 118, 336 }, { 125, 331 }, { 133, 326 }, { 141, 322 }, { 158, 321 }, { 183, 317 }, { 198, 313 }, { 206, 310 }, { 222, 308 }, { 230, 303 }, { 250, 298 }, { 262, 302 }, { 270, 296 }, { 278, 288 }, { 282, 280 }, { 286, 271 }, { 288, 264 }, { 289, 221 }, { 290, 186 }, { 292, 177 }, { 294, 183 }, { 295, 203 }, { 298, 210 }, { 304, 229 }, { 312, 234 } })
 
@@ -6564,19 +6596,25 @@ return Zones
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="28">
+  <Item class="StarterGui" referent="28">
+    <Properties>
+      <string name="Name">StarterGui</string>
+      <token name="ScreenOrientation">2</token>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="29">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="29">
+    <Item class="StarterPlayerScripts" referent="30">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="30">
+      <Item class="Folder" referent="31">
         <Properties>
           <string name="Name">ThrowClient</string>
         </Properties>
-        <Item class="LocalScript" referent="31">
+        <Item class="LocalScript" referent="32">
           <Properties>
             <string name="Name">ThrowClient</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6588,7 +6626,7 @@ Director.start()
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="32">
+  <Item class="Workspace" referent="33">
     <Properties>
       <string name="Name">Workspace</string>
       <BinaryString name="AttributesSerialize">AQAAAAwAAABUaHJvd1ByZXZpZXcDAA==</BinaryString>
