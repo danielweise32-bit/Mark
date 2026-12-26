@@ -272,7 +272,6 @@ function ZoneProps.Mountains(f: any, z: any, yield: any)
 end
 function ZoneProps.Taiga(f: any, z: any, yield: any)
 	local rng = Random.new(707)
-	local green = hex("23803C")
 	local function birch(b: Vector3, s: number)
 		at(f, b, 0, 0, 0, 1.7 * s, 13 * s, 1.7 * s, side(hex("E4E8EC")))
 		for i = 1, 3 do
@@ -282,10 +281,10 @@ function ZoneProps.Taiga(f: any, z: any, yield: any)
 		at(f, b, 1.8 * s, 12.6 * s, 0, 3.4 * s, 4.4 * s, 3.4 * s, side(hex("F2CC3A")))
 		at(f, b, -2.4 * s, 8 * s, 0.6, 3 * s, 2.6 * s, 3 * s, side(hex("DDB024")))
 	end
-	along(rng, z.from, z.to, 20, "lane", { function(b) pine(f, b, 17, 8, green, rng) end, function(b) birch(b, 0.9) end, function(b) crown(f, b, 4, 1.8, hex("D8542C"), rng, 3) end })
-	along(rng, z.from, z.to, 26, "ledge", { function(b) pine(f, b, 27, 12, green, rng) end, function(b) pine(f, b, 20, 9, hex("2A8C46"), rng) end, function(b) birch(b, 1.4) end })
+	along(rng, z.from, z.to, 20, "lane", { function(b) pine(f, b, 20, 11, hex("1F6E4A"), rng) end, function(b) pine(f, b, 15, 9, hex("23784E"), rng) end, function(b) birch(b, 0.9) end, function(b) crown(f, b, 4, 1.8, hex("D8542C"), rng, 3) end })
+	along(rng, z.from, z.to, 26, "ledge", { function(b) pine(f, b, 32, 18, hex("1F6E4A"), rng) end, function(b) pine(f, b, 25, 14, hex("237A50"), rng) end, function(b) birch(b, 1.4) end })
 	yield()
-	along(rng, z.from, z.to, 32, "rim", { function(b) pine(f, b, 36, 16, green, rng) end, function(b) pine(f, b, 29, 13, hex("1F7438"), rng) end })
+	along(rng, z.from, z.to, 32, "rim", { function(b) pine(f, b, 46, 26, hex("1E6A48"), rng) end, function(b) pine(f, b, 36, 20, hex("1B6342"), rng) end })
 end
 function ZoneProps.Winter(f: any, z: any, yield: any)
 	local rng = Random.new(808)
@@ -371,15 +370,16 @@ ZoneProps["Deep Waters"] = function(f: any, z: any, yield: any)
 			at(f, p, 0, h, 0, 2.6 * s, 1.2 * s, 2.6 * s, hex("38E8D0"), NEON)
 		end
 	end
-	local function redCoral(b: Vector3, s: number)
+	local function orangeCoral(b: Vector3, s: number)
+		local c, c2 = side(hex("C88A5C")), side(hex("E0A468"))
 		for i = -1, 1 do
-			for k = 0, 3 do
-				at(f, b, i * 2.6 * s, k * 2 * s, 0, 1.9 * s, 2 * s, 1.9 * s, side(if k % 2 == 0 then hex("E8ECF4") else hex("D83A4C")))
-			end
+			at(f, b, i * 2 * s, 0, 0, 0.9 * s, (6 + i) * s, 0.9 * s, c)
+			at(f, b, i * 2.6 * s, (6 + i) * s, 0, 4 * s, 0.9 * s, 2.6 * s, c2)
 		end
+		at(f, b, 0, 9 * s, 0, 5 * s, 0.9 * s, 3 * s, c2)
 	end
 	along(rng, z.from, z.to, 22, "lane", { function(b) rocks(f, b, 1.1, hex("7E90C0"), rng) end, function(b) whiteCoral(b, 0.8) end, function(b) spikes(f, b, 0.5, hex("F07AC8"), rng, NEON) end, function(b) mushrooms(b, 0.8) end, function(b) stack(f, b, 4, 4, 9, stone, rng, 0.5) end })
-	along(rng, z.from, z.to, 38, "ledge", { function(b) whiteCoral(b, 1.3) end, function(b) rocks(f, b, 1.7, hex("6C80B4"), rng) end, function(b) mushrooms(b, 1.4) end, function(b) stack(f, b, 5, 8, 17, stone, rng, 0.6) end, function(b) redCoral(b, 1.3) end })
+	along(rng, z.from, z.to, 38, "ledge", { function(b) whiteCoral(b, 1.3) end, function(b) rocks(f, b, 1.7, hex("6C80B4"), rng) end, function(b) mushrooms(b, 1.4) end, function(b) stack(f, b, 3, 8, 9, stone, rng, 0.8) end, function(b) orangeCoral(b, 1.2) end })
 	yield()
 	along(rng, z.from, z.to, 52, "rim", { function(b) stack(f, b, 6, 13, 24, hex("26356C"), rng, 0.75) end, function(b)
 		at(f, b, -6, 0, 0, 4, 15, 4, side(stone))
@@ -595,6 +595,35 @@ ZoneProps["Harvest Fields"] = function(f: any, z: any, yield: any)
 			Kit.block(f, b + V(qx, 4.4 * s, 2 * s), V(0.2, 2.4 * s, 2.8 * s), YELLOW, NEON)
 		end
 	end
+	local function house(b: Vector3, s: number)
+		local wall, wall2, trim, roof = side(hex("7480AC")), side(hex("66729E")), side(hex("B4BEDC")), side(hex("333A62"))
+		for k = 0, 6 do
+			at(f, b, 0, k * 2 * s, 0, 16 * s, 2 * s, 22 * s, if k % 2 == 0 then wall else wall2)
+		end
+		for q = -1, 1, 2 do
+			Kit.block(f, CFrame.new(b + V(q * 4.6 * s, 17 * s, 0)) * CFrame.Angles(0, 0, q * -0.66), V(12.4 * s, 0.9 * s, 24 * s), roof)
+			at(f, b, q * 8 * s, 0, 11 * s, 0.8 * s, 14 * s, 0.8 * s, trim)
+			Kit.triangle(f, b + V(-8 * s, 14 * s, q * 10.9 * s), b + V(8 * s, 14 * s, q * 10.9 * s), b + V(0, 20 * s, q * 10.9 * s), 0.3, wall2)
+		end
+		at(f, b, -4 * s, 15 * s, -5 * s, 2.4 * s, 9 * s, 2.4 * s, roof)
+		local lane = if b.X < 0 then 1 else -1
+		for k = 0, 1 do
+			for i = -1, 1 do
+				local lit = (i + k) % 3 == 1
+				local y = (3.6 + k * 6) * s
+				local c = if lit then YELLOW else side(hex("2A2E52"))
+				local m = if lit then NEON else nil
+				Kit.block(f, b + V(i * 4.8 * s, y, 11.1 * s), V(2.6 * s, 3.2 * s, 0.3), c, m)
+				Kit.block(f, b + V(lane * 8.1 * s, y, i * 6.4 * s), V(0.3, 3.2 * s, 2.6 * s), c, m)
+				Kit.block(f, b + V(i * 4.8 * s, y - 1.9 * s, 11.2 * s), V(3.4 * s, 0.5 * s, 0.5 * s), trim)
+			end
+		end
+	end
+	local function leaves(b: Vector3, s: number)
+		for i, c in { "B8323A", "F0A63C", "E0662C", "F2C24C" } do
+			Kit.block(f, CFrame.new(b + V((i - 2.5) * 3 * s, (1.3 + i % 2 * 1.6) * s, (i % 3 - 1) * 2 * s)) * CFrame.Angles(0, i * 0.5, (i % 2) * 0.16), V(8 * s, 2.6 * s, 5 * s), side(hex(c)))
+		end
+	end
 	local function silo(b: Vector3, s: number)
 		Kit.post(f, b, 15 * s, 6 * s, side(hex("8894B8")))
 		Kit.ball(f, b + V(0, 15 * s, 0), 6 * s, side(hex("9AA6C8")))
@@ -621,9 +650,9 @@ ZoneProps["Harvest Fields"] = function(f: any, z: any, yield: any)
 		end
 	end
 	along(rng, z.from, z.to, 26, "lane", { function(b) corn(b, 0.7) end, function(b) pumpkin(b, 0.9) end, function(b) deadTree(f, b, 0.9, hex("2A2A44"), rng) end, candles })
-	along(rng, z.from, z.to, 38, "ledge", { function(b) corn(b, 1.1) end, function(b) pumpkin(b, 1.4, true) end, function(b) corn(b, 1.2) end, function(b) barn(b, 0.7, hex("4A5078"), true) end, hay, function(b) silo(b, 0.9) end, candles })
+	along(rng, z.from, z.to, 38, "ledge", { function(b) corn(b, 1.1) end, function(b) pumpkin(b, 1.4, true) end, function(b) corn(b, 1.2) end, function(b) house(b, 0.75) end, hay, function(b) corn(b, 1.4) end, function(b) leaves(b, 1.1) end, function(b) corn(b, 1.1) end })
 	yield()
-	along(rng, z.from, z.to, 64, "rim", { function(b) barn(b, 1.3, hex("4C5280"), true) end, function(b) corn(b, 1.9) end, function(b) deadTree(f, b, 2, hex("26264A"), rng) end, function(b) scarecrow(b, 1.6) end, function(b) silo(b, 1.4) end })
+	along(rng, z.from, z.to, 64, "rim", { function(b) house(b, 1.35) end, function(b) corn(b, 1.9) end, function(b) leaves(b, 1.5) end, function(b) deadTree(f, b, 2, hex("26264A"), rng) end, function(b) scarecrow(b, 1.6) end, function(b) silo(b, 1.4) end })
 end
 ZoneProps["Phantom Harbor"] = function(f: any, z: any, yield: any)
 	local rng = Random.new(1616)
@@ -691,6 +720,12 @@ ZoneProps["Phantom Harbor"] = function(f: any, z: any, yield: any)
 	along(rng, z.from, mid, 44, "ledge", { function(b) hut(b, 1.1) end, function(b) jelly(b, 12) end, crates, function(b) mast(b, 0.9) end, function(b) jelly(b, 18) end })
 	along(rng, mid, z.to, 46, "ledge", { machine, function(b) rocks(f, b, 1.6, hex("9AA6C4"), rng) end, crates })
 	yield()
+	-- the big one that slides past on the left at the end, and the pale rubble under it
+	ship(V(L - LEDGE - 14, RY, z.to + 622), 3.3)
+	ship(V(R + LEDGE + 14, RY, z.to + 950), 3.3)
+	lighthouse(V(L - 9, LY, z.to + 456), 1.5)
+	lighthouse(V(R + LEDGE + 10, RY, z.to + 370), 0.95)
+	along(rng, z.to + 900, z.to + 200, 11, "lane", { function(b) rocks(f, b, 0.8, hex("A8B8D8"), rng) end, function(b) at(f, b, 0, 0, 0, 4, 3, 4, side(hex("9AAACC"))) end })
 	along(rng, z.from - 60, mid, 105, "rim", { function(b) ship(V(if b.X < 0 then L - LEDGE - 4 else R + LEDGE + 4, b.Y + 1, b.Z), 1.25) end, function(b) mast(b, 1.4) end })
 	along(rng, z.from, mid, 60, "ledge", { function(b) jelly(b, 34) end })
 	along(rng, mid, z.to, 74, "rim", { function(b) hut(b, 1.7) end, function(b) mast(b, 1.5) end })
@@ -750,8 +785,12 @@ ZoneProps["Nuclear Wasteland"] = function(f: any, z: any, yield: any)
 	end
 	local function highrise(b: Vector3, s: number)
 		local w, h, d = 15 * s, 40 * s, 14 * s
-		at(f, b, 0, 0, 0, w, h, d, side(hex("3E5078")))
+		at(f, b, 0, 0, 0, w, h, d, side(hex("2C335C")))
 		windows(b, w, h, d, 3, 5)
+		-- floors left bare where the walls have gone
+		for k = 1, 4 do
+			at(f, b, 0, k * h / 5, 0, w * 1.08, 0.9 * s, d * 1.08, side(hex("7482A8")))
+		end
 		for q = -1, 1, 2 do
 			at(f, b, q * w * 0.46, h, 0, 0.9 * s, (5 + q * 2) * s, 0.9 * s, side(hex("2C3A60")))
 		end
@@ -804,6 +843,48 @@ ZoneProps["Nuclear Wasteland"] = function(f: any, z: any, yield: any)
 		at(f, b, 0, 22 * s, 0, 16 * s, 0.8 * s, 0.8 * s, c)
 		at(f, b, 0, 28 * s, 0, 12 * s, 0.8 * s, 0.8 * s, c)
 	end
+	-- warning gantry standing on both ledges
+	local function gantry(zz: number)
+		local x0, x1 = L - 9, R + 9
+		local y = LY + 19
+		box(f, x0 - 1, y, zz + 1.4, x1 + 1, y + 4, zz - 1.4, hex("1C1C26"))
+		local n = 26
+		for i = 0, n - 1 do
+			local x = x0 + (x1 - x0) * (i + 0.5) / n
+			Kit.block(f, CFrame.new(x, y + 2, zz + 1.6) * CFrame.Angles(0, 0, -0.6), V(1.7, 4, 0.3), side(hex("F0D21C")))
+		end
+		for q = -1, 1, 2 do
+			local x = if q < 0 then x0 else x1
+			for k = -1, 1, 2 do
+				at(f, V(x + k * 2.6, LY, zz), 0, 0, 0, 0.9, 19, 0.9, side(hex("3A4870")))
+				limb(f, V(x + k * 2.6, LY, zz), V(x - k * 2.6, LY + 9, zz), 0.6, side(hex("3A4870")))
+				limb(f, V(x + k * 2.6, LY + 9, zz), V(x - k * 2.6, LY + 18, zz), 0.6, side(hex("3A4870")))
+			end
+			at(f, V(x, LY, zz), 0, 0, 0, 8, 0.8, 4, side(hex("7C88A8")))
+			at(f, V(x, y + 4, zz), 0, 0, 0, 4, 2, 2, hex("FFC83C"), NEON)
+		end
+		local c = V(Config.LANE_X, y - 5, zz + 1)
+		Kit.block(f, c, V(27, 9.4, 0.8), side(hex("1C1C26")))
+		Kit.block(f, c + V(0, 0, 0.2), V(25.6, 8, 0.8), side(hex("F0D21C")))
+		radiation(f, c + V(-7, 0, 0.7), 1.7)
+		for i = -1, 1 do
+			Kit.block(f, c + V(6.6 - i * i * 1.2, i * 2.3, 0.7), V(9.6 - i * i * 2.4, 1.3, 0.3), side(hex("1C1C26")))
+		end
+	end
+	local function flames(b: Vector3, s: number)
+		for i = 1, 7 do
+			local r = rng:NextNumber(1.6, 3.6) * s
+			Kit.ball(f, b + V(rng:NextNumber(-3, 3) * s, (1 + i * 1.7) * s, rng:NextNumber(-2, 2) * s), r * (1.5 - i * 0.12), if i % 2 == 0 then hex("5CFF6A") else hex("2EE85A"), NEON, 0.12 + i * 0.05)
+		end
+		for i = 0, 3 do
+			Kit.block(f, CFrame.new(b + V(0, 0.5, (i - 1.5) * 2.4 * s)) * CFrame.Angles(0, 0.1 * i, 0), V(11 * s, 0.7, 1.4 * s), side(hex("D8C83A")))
+		end
+	end
+	local function bigBarrel(b: Vector3, s: number)
+		for i = 0, 4 do
+			Kit.cylinder(f, CFrame.new(b + V((i - 2) * 2.8 * s, 3.4 * s, 0)), 2.8 * s, 6.8 * s, side(if i % 2 == 0 then hex("E8D02A") else hex("22222C")))
+		end
+	end
 	local function bridge(zz: number)
 		local x0, x1 = L - 3, R + 3
 		box(f, x0, LY + 2, zz + 5, x1, LY + 4.4, zz - 5, hex("3A4668"))
@@ -820,18 +901,30 @@ ZoneProps["Nuclear Wasteland"] = function(f: any, z: any, yield: any)
 		radiation(f, V(Config.LANE_X, LY + 10, zz + 5.4), 1.3)
 	end
 	along(rng, z.from, z.to, 27, "lane", { function(b) slime(b, 0.8) end, barrels, function(b) rocks(f, b, 0.9, hex("4C5C84"), rng) end, function(b) at(f, b, 0, 0, 0, 5, 3, 4, side(hex("6C7CA0"))) at(f, b, 0, 3, 0, 3, 1, 3, toxic, NEON) end })
-	along(rng, z.from, z.to, 62, "ledge", { function(b) container(b, 1, hex("9C3A34")) end, function(b) dome(b, 1) end, function(b) slime(b, 1.8) end, function(b) barrels(b) end, function(b) container(b, 1.1, hex("A8432E")) end, function(b) block(b, 0.7) end })
+	-- burnt-out blocks crowd both ledges in the middle stretch
+	for s = -1, 1, 2 do
+		for i = 0, 19 do
+			local x = if s < 0 then L - 14 else R + 14
+			local b = V(x + rng:NextNumber(-3, 3), LY, z.from - 640 - i * 44 - (s + 1) * 9)
+			if i % 3 == 1 then block(b, 0.85) else highrise(b, 0.62 + (i % 2) * 0.16) end
+		end
+	end
+	gantry(z.from - 24)
+	along(rng, z.from - 1500, z.to, 58, "ledge", { function(b) flames(b, 1.2) end, function(b) bigBarrel(b, 1) end, function(b) slime(b, 1.2) end })
+	along(rng, z.from - 1100, z.to, 34, "lane", { function(b) flames(V(if b.X < Config.LANE_X then L + 5 else R - 5, b.Y, b.Z), 0.55) end, barrels })
+	along(rng, z.from, z.from - 760, 62, "ledge", { function(b) container(b, 1, hex("9C3A34")) end, function(b) dome(b, 1) end, function(b) slime(b, 1.8) end, function(b) barrels(b) end, function(b) container(b, 1.1, hex("A8432E")) end, function(b) block(b, 0.7) end })
 	yield()
-	local half = z.from - 640
-	along(rng, z.from, half, 44, "rim", { function(b) block(b, 1.2) end, function(b) highrise(b, 1.1) end, function(b) waterTower(b, 1.1) end, function(b) highrise(b, 1.4) end, function(b) container(b, 1.7, hex("A8432E")) end })
+	local first, half = z.from - 480, z.from - 1420
+	along(rng, z.from, first, 34, "rim", { function(b) container(b, 1.9, hex("7C3A48")) end, function(b) waterTower(b, 1) end, function(b) container(b, 1.6, hex("43507E")) end, function(b) container(b, 2, hex("9C4038")) end, function(b) barrels(b) end })
+	along(rng, first, half, 46, "rim", { function(b) highrise(b, 1.5) end, function(b) highrise(b, 1.15) end, function(b) block(b, 1.5) end })
 	yield()
 	along(rng, half, z.to, 58, "rim", { function(b) cooling(V(if b.X < 0 then L - LEDGE - 26 else R + LEDGE + 26, b.Y, b.Z), 1.15) end, function(b) block(b, 1.3) end, function(b) pylon(b, 1.4) end, function(b) dome(b, 1.6) end })
-	for zz = z.from - 100, z.to + 200, -520 do
+	for zz = z.from - 1000, z.to + 200, -620 do
 		bridge(zz)
 	end
 end
 
-local RED, WHITE, GOLD = hex("D4144E"), hex("F4F0F6"), hex("F0C42C")
+local RED, WHITE, GOLD = hex("C2185A"), hex("D8D6F4"), hex("DDB23A")
 ZoneProps["Cursed Carnival"] = function(f: any, z: any, yield: any)
 	local rng = Random.new(1818)
 	local violet = hex("6A34C8")
@@ -903,32 +996,74 @@ ZoneProps["Cursed Carnival"] = function(f: any, z: any, yield: any)
 			Kit.triangle(f, p + V(-1.7, 0, 0.2), p + V(1.7, 0, 0.2), p + V(0, -3.6, 0.2), 0.2, c)
 		end)
 	end
+	-- striped gateway across the start of the carnival
+	local function gateway(zz: number)
+		for q = -1, 1, 2 do
+			pole(V(if q < 0 then L - 14 else R + 14, LY, zz), 34, 7)
+			at(f, V(if q < 0 then L - 14 else R + 14, LY + 34, zz), 0, 0, 0, 9, 2.4, 9, side(GOLD))
+		end
+		local n = 16
+		for i = 0, n - 1 do
+			local a0, a1 = i / n, (i + 1) / n
+			local x0, x1 = L - 11 + (R - L + 22) * a0, L - 11 + (R - L + 22) * a1
+			local mid = (a0 + a1) / 2 * 2 - 1
+			at(f, V((x0 + x1) / 2, LY + 27 + (1 - mid * mid) * 7, zz), 0, 0, 0, x1 - x0, 6, 3, side(if i % 2 == 0 then RED else WHITE))
+		end
+		at(f, V(Config.LANE_X, LY + 24, zz), 0, 0, 2, 32, 11, 1.4, side(hex("4A2AA0")))
+		at(f, V(Config.LANE_X, LY + 25.4, zz), 0, 0, 2.6, 28, 8, 1.2, side(RED))
+		for i = -2, 2 do
+			at(f, V(Config.LANE_X + i * 5, LY + 27.4, zz), 0, 0, 3.4, 3, 4, 0.4, side(WHITE))
+		end
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2 + math.pi / 2
+			local c = V(Config.LANE_X, LY + 48, zz)
+			Kit.triangle(f, c + V(math.cos(a) * 7, math.sin(a) * 7, 0), c + V(math.cos(a + 1.9) * 3, math.sin(a + 1.9) * 3, 0), c + V(math.cos(a - 1.9) * 3, math.sin(a - 1.9) * 3, 0), 0.8, side(hex("4A6AE0")))
+		end
+	end
 	-- the clown's mouth spans the trench
 	local function clown(zz: number)
-		local c = V(Config.LANE_X, LY + 28, zz)
-		local face = side(hex("ECE8F6"))
-		Kit.cylinder(f, CFrame.new(c + V(0, 10, -1)) * CFrame.Angles(0, math.pi / 2, 0), 5, 58, face)
-		for q = -1, 1, 2 do
-			box(f, c.X + q * 24, LY - 8, zz + 2, c.X + q * 46, LY + 26, zz - 4, hex("ECE8F6"))
-			Kit.cylinder(f, CFrame.new(c + V(q * 28, 4, 0)) * CFrame.Angles(0, math.pi / 2, 0), 5, 34, face)
-			-- eyes: black diamond, green iris, brow
-			Kit.block(f, CFrame.new(c + V(q * 13, 15, 2.2)) * CFrame.Angles(0, 0, math.pi / 4), V(8.4, 8.4, 0.4), side(hex("2A2070")))
-			Kit.cylinder(f, CFrame.new(c + V(q * 13, 15, 2.5)) * CFrame.Angles(0, math.pi / 2, 0), 0.5, 7, side(hex("E8F0E0")))
-			Kit.cylinder(f, CFrame.new(c + V(q * 13, 15, 2.9)) * CFrame.Angles(0, math.pi / 2, 0), 0.5, 4, hex("4CD86A"), NEON)
-			Kit.block(f, CFrame.new(c + V(q * 14, 24, 2.4)) * CFrame.Angles(0, 0, q * -0.3), V(12, 2.2, 0.5), side(hex("2A2070")))
-			Kit.cylinder(f, CFrame.new(c + V(q * 23, 4, 2.6)) * CFrame.Angles(0, math.pi / 2, 0), 0.6, 7, side(RED))
-			for i = 0, 3 do
-				Kit.ball(f, c + V(q * (31 + (i % 2) * 5), 18 - i * 6, -2), 12, side(hex("3AA8C4")))
+		local cx, y0 = Config.LANE_X, LY
+		local face = side(hex("A9B8F0"))
+		for i = 0, 27 do
+			local y = -2 + i * 2.5
+			local v = (y + 1.25 - 28) / 38
+			local half = 51 * (1 - math.abs(v) ^ 3) ^ (1 / 3)
+			if y < 17 then
+				for q = -1, 1, 2 do
+					box(f, cx + q * 35, y0 + y, zz, cx + q * half, y0 + y + 2.5, zz - 5, hex("A9B8F0"))
+				end
+			else
+				box(f, cx - half, y0 + y, zz, cx + half, y0 + y + 2.5, zz - 5, hex("A9B8F0"))
 			end
-			limb(f, c + V(q * 24, -14, 3), c + V(q * 21, -4, 3), 2, side(RED))
 		end
-		Kit.ball(f, c + V(0, 3, 4), 9, side(RED))
-		box(f, c.X - 25, LY + 21, zz + 3, c.X + 25, LY + 24, zz + 1, RED)
-		for i = 0, 11 do
-			local x = c.X - 23 + i * 4.2
-			Kit.triangle(f, V(x - 2, LY + 21, zz + 2), V(x + 2, LY + 21, zz + 2), V(x, LY + 16.6, zz + 2), 0.6, side(WHITE))
+		local c = V(cx, y0, zz)
+		local frame = side(hex("4326C4"))
+		Kit.block(f, c + V(0, 18.6, 1), V(74, 3, 3), frame)
+		Kit.block(f, c + V(0, 21, 1), V(66, 1.4, 3), side(hex("2A2070")))
+		for q = -1, 1, 2 do
+			limb(f, c + V(q * 40, 24, 1), c + V(q * 35, 17, 1), 3, frame)
+			limb(f, c + V(q * 35.5, 18, 1), c + V(q * 35.5, 0, 1), 3, frame)
+			-- eyes: a tall dark diamond with a lit disc over it
+			local e = c + V(q * 19.5, 34, 0.4)
+			local ink = side(hex("20205A"))
+			Kit.triangle(f, e + V(-5, 0, 0), e + V(5, 0, 0), e + V(0, 13, 0), 0.4, ink)
+			Kit.triangle(f, e + V(-5, 0, 0), e + V(5, 0, 0), e + V(0, -10, 0), 0.4, ink)
+			Kit.cylinder(f, CFrame.new(e + V(0, 1, 0.6)) * CFrame.Angles(0, math.pi / 2, 0), 0.6, 9, hex("DDF6D8"), NEON)
+			Kit.cylinder(f, CFrame.new(e + V(0, 1, 1)) * CFrame.Angles(0, math.pi / 2, 0), 0.6, 3.4, side(hex("6FC49A")))
+			Kit.cylinder(f, CFrame.new(c + V(q * 31.5, 28, 0.6)) * CFrame.Angles(0, math.pi / 2, 0), 0.6, 6.8, side(hex("A81C54")))
+			for i = 0, 3 do
+				Kit.ball(f, c + V(q * (52 - (i // 2) * 3), 26 + i * 8, -4), 13, side(hex("3F8EE0")))
+			end
 		end
-		Kit.steppedCone(f, c + V(0, 37, -1), 16, 16, 6, side(violet))
+		Kit.cylinder(f, CFrame.new(c + V(0, 26, 1)) * CFrame.Angles(0, math.pi / 2, 0), 2, 10, side(hex("B01448")))
+		for i = 0, 10 do
+			local x = cx - 30 + i * 6
+			Kit.triangle(f, V(x - 2.7, y0 + 17, zz + 1.6), V(x + 2.7, y0 + 17, zz + 1.6), V(x, y0 + 12, zz + 1.6), 0.5, side(WHITE))
+		end
+		for i = 0, 14 do
+			at(f, c, -32 + i * 4.6, 18.4, 2.7, 0.9, 0.9, 0.4, YELLOW, NEON)
+		end
+		Kit.steppedCone(f, c + V(0, 64, -3), 20, 22, 6, side(GOLD))
 	end
 	-- red and white canopies over both ledges just before the palace
 	local function awning(z0: number, z1: number)
@@ -937,7 +1072,7 @@ ZoneProps["Cursed Carnival"] = function(f: any, z: any, yield: any)
 			local xi, xo = if s < 0 then L + 6 else R - 6, if s < 0 then L - LEDGE else R + LEDGE
 			for i = 0, n - 1 do
 				local a, b = z0 - i * 8, z0 - (i + 1) * 8
-				local c = side(if i % 2 == 0 then hex("C0186C") else WHITE)
+				local c = side(if i % 2 == 0 then hex("A8186C") else WHITE)
 				Kit.block(f, CFrame.new((xi + xo) / 2, LY + 41, (a + b) / 2) * CFrame.Angles(0, 0, s * 0.30), V(math.abs(xo - xi) * 1.05, 0.7, 8), c)
 				Kit.block(f, V(xi, LY + 33, (a + b) / 2), V(0.7, 5, 8), c)
 			end
@@ -948,15 +1083,15 @@ ZoneProps["Cursed Carnival"] = function(f: any, z: any, yield: any)
 	end
 	for s = -1, 1, 2 do
 		local x = if s < 0 then L else R
-		box(f, x, FY, z.from, x - s * 5, FY + 0.2, z.to, hex("A8747C"))
+		box(f, x, FY, z.from, x - s * 5, FY + 0.2, z.to, hex("7A5274"))
 	end
 	for zz = z.from - 20, z.to + 20, -48 do
 		lampPost(L + 7, zz)
 		lampPost(R - 7, zz)
 	end
-	along(rng, z.from, awningFrom, 44, "ledge", { function(b) tent(b, 0.9, RED) end, function(b) booth(b, 1, RED) end, bench, function(b) tent(b, 1.2, RED) end, function(b) booth(b, 1.1, violet) end, function(b) tent(b, 1.1, violet) end })
+	along(rng, z.from, awningFrom, 44, "ledge", { function(b) tent(b, 0.75, RED) end, function(b) booth(b, 0.9, RED) end, function(b) tent(b, 0.85, RED) end, function(b) tent(b, 0.8, violet) end, function(b) booth(b, 0.9, violet) end })
 	yield()
-	along(rng, awningFrom, z.to, 60, "ledge", { bench, function(b) tent(b, 0.8, RED) end, function(b) booth(b, 0.9, RED) end })
+	along(rng, awningFrom, z.to, 40, "ledge", { bench, function(b) booth(b, 0.7, RED) end, function(b) tent(b, 0.8, RED) end, function(b) booth(b, 0.9, RED) end })
 	along(rng, z.from, z.to, 40, "rim", { function(b) tent(b, 1.5, RED) end, function(b) tent(b, 1.9, RED) end, function(b) booth(b, 1.7, RED) end, function(b) tent(b, 1.7, violet) end })
 	yield()
 	for i = 0, 6 do
@@ -966,7 +1101,16 @@ ZoneProps["Cursed Carnival"] = function(f: any, z: any, yield: any)
 	for zz = z.from - 70, awningFrom + 60, -130 do
 		bunting(zz, 15)
 	end
-	clown(z.from - 1290)
+	gateway(z.from - 4)
+	clown(z.from - 1143)
+	-- boardwalk with tan kerbs over the last stretch
+	for s = -1, 1, 2 do
+		local x = if s < 0 then L else R
+		box(f, x, FY, z.from - 1250, x - s * 12, FY + 0.5, z.to, hex("8E6478"))
+	end
+	for zz = z.from - 1250, z.to + 6, -12 do
+		box(f, L + 12, FY, zz, R - 12, FY + 0.34, zz - 6, hex("9A6E7C"))
+	end
 	awning(awningFrom, z.to + 10)
 end
 

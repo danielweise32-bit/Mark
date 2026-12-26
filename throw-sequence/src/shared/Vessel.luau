@@ -177,8 +177,8 @@ function Vessel.newCloseUp(parent: any, size: number, name: string)
 	return self
 end
 
--- violet, blue, cyan, green, yellow round the pot; orange and red pass quickly
-local WHEEL = { { 0, 60 }, { 0.22, 120 }, { 0.44, 180 }, { 0.64, 240 }, { 0.84, 300 }, { 0.92, 360 }, { 1, 420 } }
+-- broad fields of yellow, cyan and magenta round the pot; red and blue pass quickly
+local WHEEL = { { 0, 62 }, { 0.2, 64 }, { 0.29, 118 }, { 0.36, 126 }, { 0.44, 178 }, { 0.58, 182 }, { 0.67, 240 }, { 0.71, 246 }, { 0.78, 298 }, { 0.92, 302 }, { 0.965, 356 }, { 1, 422 } }
 local function band(x: number): number
 	x %= 1
 	for i = 2, #WHEEL do
@@ -203,9 +203,9 @@ function Vessel:placeCloseUp(cf: CFrame, phase: number, parts: any, cfs: any)
 		local c
 		if p.kind == "body" then
 			-- two runs of colour round the pot, so it jumps at two of the edges
-			c = Color3.fromHSV(band((p.turn * 2 % 1) * 0.92 + phase), 0.93, 1)
+			c = Color3.fromHSV(band((p.turn * 2 % 1) * 0.55 + phase), 0.8, 0.97)
 		elseif p.kind == "fill" then
-			c = Color3.fromHSV(band((p.turn * 2 % 1) * 0.92 + phase + 0.12), 0.5, 1)
+			c = Color3.fromHSV(band((p.turn * 2 % 1) * 0.55 + phase + 0.03), 0.6, 1)
 		elseif p.kind == "star" then
 			c = Color3.fromHSV(band(p.turn + phase + 0.5), 0.35, 1)
 		else

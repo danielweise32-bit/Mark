@@ -54,6 +54,7 @@ for (const n of [...need].sort()) {
   s += '}}\n';
 }
 for (const e of ['KeyCode', 'UserInputType', 'UserInputState', 'EasingStyle', 'EasingDirection', 'Font', 'FontWeight', 'FontStyle', 'RenderPriority', 'CoreGuiType', 'Material', 'BulkMoveMode', 'NormalId', 'PlaybackState']) enums.add(e);
+db.Enums.KeyCode.items.Unknown ??= 0; // documented, but missing from this database
 s += 'local N = {}\n';
 for (const e of [...enums].sort()) s += `N[${JSON.stringify(e)}]={${Object.entries(db.Enums[e].items).map(([k, v]) => `[${JSON.stringify(k)}]=${v}`)}}\n`;
 s += 'return C, N\nend\n';

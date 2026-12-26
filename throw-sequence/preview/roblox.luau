@@ -1023,6 +1023,22 @@ function api.stats()
 	return string.format("live=%d connections=%d waiting=%d errors=%d | %s", n, connections, #waiting, #errors, table.concat(s, " "))
 end
 function api.read(name) local v = workspace:GetAttribute(name) return if v == nil then "" else tostring(v) end
+-- Every label a player could read right now, and where the camera is.
+function api.texts()
+	local out = {}
+	local function walk(o)
+		if o:IsA("ScreenGui") and not o.Enabled then return end
+		if o:IsA("GuiObject") and not o.Visible then return end
+		if o:IsA("TextLabel") and o.TextTransparency < 0.95 and o.Text ~= "" then table.insert(out, o.Name .. "=" .. o.Text) end
+		for _, c in o:GetChildren() do walk(c) end
+	end
+	walk(game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui"))
+	return table.concat(out, "\n")
+end
+function api.camera()
+	local p, l = camera.CFrame.Position, camera.CFrame.LookVector
+	return string.format("%.3f %.3f %.3f %.4f %.4f %.4f", p.X, p.Y, p.Z, l.X, l.Y, l.Z)
+end
 function api.time() return now end
 R.api = api
 R.time = function() return now end

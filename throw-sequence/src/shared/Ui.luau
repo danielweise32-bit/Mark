@@ -282,10 +282,11 @@ function Layer:title(parent: any, o: any): any
 		self.edge:setTextSize(n)
 		self.face:setTextSize(n)
 	end
-	function group:setTransparency(a: number)
+	-- `face` lets the lettering itself run ahead of its outline
+	function group:setTransparency(a: number, face: number?)
 		self.edge.inst.TextTransparency = a
 		self.edge.stroke.Transparency = a
-		self.face.inst.TextTransparency = a
+		self.face.inst.TextTransparency = face or a
 		self.face.stroke.Transparency = a
 	end
 	function group:setRotation(r: number)

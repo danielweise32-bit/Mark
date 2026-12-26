@@ -37,7 +37,7 @@ function Aurochs.new(parent: any, origin: CFrame, scale: number)
 		local b = V(x, 0, z)
 		S:post(b, 66, 268, hide2)
 		S:at(b + V(0, 0, -96), 150, 54, 120, hide2)
-		crown(b + V(0, 60, 0), 142, 74, 92)
+		crown(b + V(0, 60, 0), 140, 66, 46)
 		S:post(b + V(0, 60, 0), 330, 240, hide)
 		for i, y in { 290, 340 } do
 			S:post(b + V(0, y, 0), 38, 318 - i * 8, if i == 1 then iron else iron2)
@@ -52,9 +52,9 @@ function Aurochs.new(parent: any, origin: CFrame, scale: number)
 		end
 	end
 	leg(CX - 242, 800, true)
-	leg(CX + 242, 800, false)
+	leg(CX + 212, 800, false)
 	leg(CX - 242, 1565, false)
-	leg(CX + 242, 1565, false)
+	leg(CX + 212, 1565, false)
 
 	-- trunk
 	S:box(CX - 345, 540, 660, CX + 345, 930, 1720, hide)
@@ -143,10 +143,12 @@ function Aurochs.new(parent: any, origin: CFrame, scale: number)
 	h.Adornee = m
 	h.Enabled = false
 	h.Parent = m
-	return setmetatable({ model = m, outline = h }, Aurochs)
+	m.Parent = nil -- it only walks on once the camera has pulled back
+	return setmetatable({ model = m, outline = h, parent = parent }, Aurochs)
 end
 function Aurochs:show(v: boolean)
 	self.outline.Enabled = v
+	self.model.Parent = if v then self.parent else nil
 end
 
 return Aurochs

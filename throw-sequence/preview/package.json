@@ -5,8 +5,8 @@
   "description": "Runs the real Luau source of ../src against a strict Roblox API shim and draws it with WebGL, so frames can be checked without Studio.",
   "scripts": {
     "build": "node tools/build.mjs",
-    "shots": "node tools/build.mjs && node tools/shots.mjs",
-    "check": "node tools/build.mjs && node tools/check.mjs"
+    "check": "node tools/check.mjs",
+    "frames": "node tools/frames.mjs shots 30,60,95,109,130,220,264,291,440,500,562,640,700"
   },
   "devDependencies": {
     "@fontsource/fredoka-one": "6.0.1",

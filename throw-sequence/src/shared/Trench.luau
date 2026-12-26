@@ -8,6 +8,8 @@ local L, R, FY, LY, RY, LEDGE = Config.LEFT_X, Config.RIGHT_X, Config.FLOOR_Y, C
 
 -- How many checks the lip hangs down in each column, read off the reference.
 local FRINGE = { 2, 3, 2, 1, 2, 1 }
+-- Past the first areas the lip is one short course with a ragged edge under it.
+local RAGGED = { 1, 2, 0, 1, 0, 2, 1, 0 }
 local function fringe(col: number, offset: number): number
 	return FRINGE[(col + offset) % #FRINGE + 1]
 end
@@ -76,7 +78,8 @@ function Trench.section(parent: any, z0: number, z1: number, pal: any, c: number
 	if c > 8 then
 		wh = 40 / nw
 	end
-	local wcol, ucol = side(pal.wall[2]), side(pal.upper[2])
+	local soft = if c > 8 then 0.55 else 0
+	local wcol, ucol = side(pal.wall[2]:Lerp(pal.wall[1], soft)), side(pal.upper[2]:Lerp(pal.upper[1], soft))
 	tiles(nw, function(k, a, b)
 		local y0, y1 = FY + k * wh, FY + (k + 1) * wh
 		Kit.box(parent, L, y0, a, L + E, y1 - 0.12, b, wcol)
@@ -137,6 +140,28 @@ function Trench.section(parent: any, z0: number, z1: number, pal: any, c: number
 				local col = (r + r0 + k) % 2 + 1
 				if k > 0 or col == 2 then
 					Kit.box(parent, x, yTop - (k + 1) * wh, a, x + dir * 1, yTop - k * wh + (if k == 0 then 0.12 else 0), b, colors[col], glow)
+				end
+			end
+		end
+	end
+	if c >= 8 then
+		local n = math.floor(len / (if c > 8 then 6 else 5.4) + 0.5)
+		local w, n0, h = len / n, math.floor(-z0 / 6 + 0.5), 4.6
+		lip = function(x: number, dir: number, yTop: number, offset: number)
+			local colors = { side(pal.lip[1]), side(pal.lip[2]) }
+			if glow then
+				colors = { pal.lip[1], pal.lip[2] }
+			end
+			Kit.box(parent, x, yTop - h, z0, x + dir * 0.96, yTop + 0.1, z1, colors[1], glow)
+			for i = 0, n - 1 do
+				local a, b = z0 - i * w, z0 - (i + 1) * w
+				local light = (i + n0) % 2 == 0
+				if light then
+					Kit.box(parent, x, yTop - h, a, x + dir * 1, yTop + 0.12, b, colors[2], glow)
+				end
+				local hang = RAGGED[(i + n0 + offset) % #RAGGED + 1]
+				if hang > 0 then
+					Kit.box(parent, x, yTop - h - hang * 3.6, a, x + dir * 1, yTop - h, b, colors[if light then 1 else 2], glow)
 				end
 			end
 		end

@@ -6,12 +6,12 @@ local RevealHud = {}
 RevealHud.__index = RevealHud
 
 local HEADINGS = {
-	{ 447, "LUCKY!", 138, -3, 1.5, { hex("FFF2C4"), hex("E8C77A") } },
+	{ 442.8, "LUCKY!", 138, -3, 1.5, { hex("FFF2C4"), hex("E8C77A") } },
 	{ 461, "SUPER LUCKY!", 262, 3.5, 1.55, { hex("FF3E62"), hex("C81440") } },
-	{ 477, "INSANE LUCK!", 277, -3.5, 1.12, { hex("5CF07A"), hex("3CD8C4") } },
-	{ 549, "LEGENDARY LUCK!!", 374, 2.6, 1.4, { hex("F4FBE0"), hex("C6E8A0") } },
-	{ 594, "GODLY LUCK!!!", 258, -2.6, 1.5, { hex("FFD2D8"), hex("F2A0B4") } },
-	{ 639, "IMPOSSIBLE!!!", 277, 3, 1.5, { hex("E8DCFF"), hex("B9B4F4") } },
+	{ 473.5, "INSANE LUCK!", 277, -3.5, 1.12, { hex("5CF07A"), hex("3CD8C4") } },
+	{ 547.5, "LEGENDARY LUCK!!", 374, 2.6, 1.4, { hex("F4FBE0"), hex("C6E8A0") } },
+	{ 590, "GODLY LUCK!!!", 258, -2.6, 1.5, { hex("FFD2D8"), hex("F2A0B4") } },
+	{ 630.8, "IMPOSSIBLE!!!", 277, 3, 1.5, { hex("E8DCFF"), hex("B9B4F4") } },
 }
 
 local function seq(a: Color3, b: Color3): any
@@ -109,7 +109,7 @@ function RevealHud:update(f: number)
 		self.text = text
 		self.counter:setText(text)
 	end
-	local enter = math.clamp((f - 338) / 8, 0, 1)
+	local enter = math.clamp((f - 336.5) / 7, 0, 1)
 	-- the counter thumps once per second while it climbs, harder on each heading
 	local current = 0
 	for i, h in HEADINGS do
@@ -121,8 +121,8 @@ function RevealHud:update(f: number)
 	if current > 0 then
 		beat = math.max(0, 1 - (f - HEADINGS[current][1]) / 9)
 	end
-	if f >= 684 then
-		beat = math.max(beat, 1 - (f - 684) / 10)
+	if f >= 680 then
+		beat = math.max(beat, 1 - (f - 680) / 10)
 	end
 	self.counter:setSize(self.counter.size * (0.6 + 0.4 * enter) * (1 + 0.12 * beat * beat))
 	self.counter:setTransparency(1 - enter)
@@ -153,18 +153,18 @@ function RevealHud:update(f: number)
 			p.inst.BackgroundColor3 = c
 			p.inst.BackgroundTransparency = 1 - math.min(0.75, a)
 			local k = 1 + 0.05 * breathe + 0.12 * beat
-			local narrow = if f < 549 then 0.72 else 1
-			p:resize(p.base[1] * k * narrow, p.base[2] * k * (if f < 549 then 0.92 else 1))
+			local narrow = if f < 547 then 0.72 else 1
+			p:resize(p.base[1] * k * narrow, p.base[2] * k * (if f < 547 then 0.92 else 1))
 			p.corner.CornerRadius = UDim.new(0.5, 0)
 		end
 		if current >= 2 then
-			local soft = if f < 549 then 0.12 else 0.3
+			local soft = if f < 547 then 0.12 else 0.3
 			self.counter:setColors(seq(Color3.fromHSV(hue % 1, soft * 0.6, 1), Color3.fromHSV((hue + 0.12) % 1, soft * 1.3, 0.93)))
 		end
 	end
 
 	-- name
-	local slotsOn = f >= 498 and f < 684
+	local slotsOn = f >= 498 and f < 680
 	if slotsOn or self.slotState then
 		for i, s in self.slots do
 			if s.filled == nil and slotsOn then
@@ -189,13 +189,13 @@ function RevealHud:update(f: number)
 		for _, s in self.slots do
 			if s.filled and s.at then
 				local u = math.clamp((f - s.at) / 5, 0, 1)
-				s.letter:setSize(s.letter.size * (1 + 0.35 * (1 - u) ^ 2))
+				s.letter:setSize(s.letter.size * (1 + 0.2 * (1 - u) ^ 2))
 				if u >= 1 then
 					s.at = nil
 				end
 			end
 		end
-	elseif f >= 684 and not self.finished then
+	elseif f >= 680 and not self.finished then
 		self.finished = true
 		for _, s in self.slots do
 			s.back:show(false)
@@ -207,9 +207,11 @@ function RevealHud:update(f: number)
 		end
 	end
 	if self.finished then
-		local a = math.clamp((f - 684) / 9, 0, 1)
+		local a = math.clamp((f - 680) / 12, 0, 1)
 		for i, r in self.result do
-			r:setTransparency(if i == 2 then 1 - math.max(0.55, a) else 1 - a)
+			-- the lettering is there first and its outline darkens in behind it
+			local face = if i == 2 then math.max(0.8, a) else math.clamp(0.35 + a, 0, 1)
+			r:setTransparency(1 - face * a, 1 - face)
 			if i == 2 then
 				r:setSize(r.size * (1 + 0.05 * (1 - a) ^ 2))
 			end

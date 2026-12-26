@@ -22,15 +22,15 @@ zone("Mountains", "⛰️", "B4B6C6", -1040, 8, { floor = { "BFE2D0", "CEECDC" }
 zone("Taiga", "🌲", "4FC268", -1312, 8, { floor = { "2ED83C", "3EE24A" }, wall = { "555E6A", "636C7A" }, lip = { "26BE1E", "3BE02A" }, ledge = { "36D424", "46E034" }, upper = { "59626E", "68717E" }, rim = { "26BE1E", "3BE02A" } })
 zone("Winter", "❄️", "E6EEF8", -1672, 8, { floor = { "DCE6EE", "EAF1F6" }, wall = { "56616E", "66717E" }, lip = { "8ACBE6", "C4E6F4" }, ledge = { "DCE8F0", "EAF2F7" }, upper = { "5B6673", "6E7A88" }, rim = { "8ACBE6", "C4E6F4" } })
 zone("Prehistoric Forest", "🦕", "C78A4A", -2032, 8, { floor = { "8CE01E", "9CEC2E" }, wall = { "7E4236", "8E4E40" }, lip = { "3CC81E", "5AE434" }, ledge = { "56DC24", "68E834" }, upper = { "834638", "965444" }, rim = { "45CF22", "66E63A" } })
-zone("Deep Waters", "🐙", "3C46B4", -2480, 12, { floor = { "36406C", "424E7C" }, wall = { "1E36A6", "2542B8" }, lip = { "222C58", "2C386A" }, ledge = { "2E3A68", "384676" }, upper = { "203AAC", "2846BE" }, rim = { "232C58", "2E3A6C" } })
-zone("Hell", "🔥", "F0322C", -2928, 12, { floor = { "4E3458", "5C4066" }, wall = { "1C2450", "242E5E" }, lip = { "F0701C", "FFA83A" }, ledge = { "F28A22", "FFB040" }, upper = { "1E2856", "283264" }, rim = { "F0701C", "FFA83A" } })
+zone("Deep Waters", "🐙", "3C46B4", -2480, 12, { floor = { "36406C", "424E7C" }, wall = { "2140AC", "2648B6" }, lip = { "1E2A5C", "273468" }, ledge = { "2E3A68", "384676" }, upper = { "2346B4", "284EBE" }, rim = { "232C58", "2E3A6C" } })
+zone("Hell", "🔥", "F0322C", -2928, 12, { floor = { "4E3458", "5C4066" }, wall = { "2A2458", "30295E" }, lip = { "EE5236", "FF8A4E" }, ledge = { "F2743A", "FF9E50" }, upper = { "2A2458", "30295E" }, rim = { "E85A34", "FA8A48" } })
 zone("Ancient Ruins", "🏛️", "D8C27A", -3472, 12, { floor = { "62E22A", "74EE3C" }, wall = { "B4C4A4", "C6D4B6" }, lip = { "6CD81A", "92F234" }, ledge = { "78E81E", "8CF430" }, upper = { "B8C8A8", "CAD8BA" }, rim = { "6CD81A", "92F234" } })
 zone("Mythical Paradise", "🌈", "F070E8", -4096, 12, { floor = { "5420C0", "6A2EDC" }, wall = { "1C1866", "241E78" }, lip = { "2E10C8", "3C1AE4" }, ledge = { "4418D0", "5A2AE8" }, upper = { "1E1A6A", "26207C" }, rim = { "2E10C8", "3C1AE4" } })
-zone("Shadow Realm", "🌑", "A85CE0", -5356, 12, { floor = { "3E4566", "484F72" }, wall = { "242550", "2E2D5A" }, lip = { "2B2A50", "36335C" }, ledge = { "4B455E", "564E68" }, upper = { "28284F", "322F58" }, rim = { "453E5A", "4F4664" } })
-zone("Harvest Fields", "🌾", "F0963A", -6976, 12, { floor = { "474566", "525072" }, wall = { "1B1A4E", "221F58" }, lip = { "463648", "523F50" }, ledge = { "70494A", "7C5452" }, upper = { "1D1B50", "25215A" }, rim = { "6E494C", "7A5454" } })
-zone("Phantom Harbor", "⚓", "4FD8B4", -8596, 12, { floor = { "38507E", "425B8A" }, wall = { "1C2C5A", "223566" }, lip = { "2E3454", "384060" }, ledge = { "4A4458", "565064" }, upper = { "1E3064", "263A70" }, rim = { "243C80", "2A4690" } })
-zone("Nuclear Wasteland", "☢️", "8EF03C", -10900, 12, { floor = { "5C6058", "6A6C60" }, wall = { "191E4C", "20265A" }, lip = { "30403E", "3E4E46" }, ledge = { "44503A", "5C662E" }, upper = { "1B2152", "232A60" }, rim = { "35466E", "3E507A" } })
-zone("Cursed Carnival", "🎪", "E02C84", -13276, 12, { floor = { "74485C", "825468" }, wall = { "19155E", "1F1A6A" }, lip = { "38284E", "4C3450" }, ledge = { "744452", "83525C" }, upper = { "1A1662", "201B70" }, rim = { "643A72", "70447E" } })
+zone("Shadow Realm", "🌑", "A85CE0", -5356, 12, { floor = { "3E4566", "484F72" }, wall = { "272B5C", "2D3164" }, lip = { "2A2C54", "35365E" }, ledge = { "4B455E", "564E68" }, upper = { "2A2F62", "30366A" }, rim = { "453E5A", "4F4664" } })
+zone("Harvest Fields", "🌾", "F0963A", -6976, 12, { floor = { "474566", "525072" }, wall = { "1B1A4E", "221F58" }, lip = { "3A3250", "443A58" }, ledge = { "62465A", "6C4E5E" }, upper = { "1D1B50", "25215A" }, rim = { "6E494C", "7A5454" } })
+zone("Phantom Harbor", "⚓", "4FD8B4", -8596, 12, { floor = { "38507E", "425B8A" }, wall = { "1A2C62", "1F336C" }, lip = { "223052", "2C3A5C" }, ledge = { "3C4460", "464E6A" }, upper = { "1C3270", "22397A" }, rim = { "243C80", "2A4690" } })
+zone("Nuclear Wasteland", "☢️", "8EF03C", -10900, 12, { floor = { "5C6058", "6A6C60" }, wall = { "1E2450", "242A5A" }, lip = { "24324C", "2E3E54" }, ledge = { "34464C", "48584A" }, upper = { "20275A", "272E64" }, rim = { "2C3C68", "344674" } })
+zone("Cursed Carnival", "🎪", "E02C84", -13276, 12, { floor = { "74485C", "825468" }, wall = { "1C1870", "211D78" }, lip = { "2A2160", "362B6A" }, ledge = { "5C3C6A", "6A4672" }, upper = { "1D1A74", "231F7E" }, rim = { "4A3478", "543C82" } })
 zone("Eclipse Kingdom", "👑", "F4C430", -15780, 12, { floor = { "C99C72", "E0BC90" }, wall = { "7A68E0", "8C7AEE" }, lip = { "E6DCC0", "F2EAD2" }, ledge = { "E6DCC0", "F2EAD2" }, upper = { "B8A46C", "C8B47C" }, rim = { "C4A8E8", "D6BCF4" } })
 
 -- Lane floors change shade inside an area, with a white line at every step:
@@ -49,7 +49,7 @@ local BANDS = {
 	["Harvest Fields"] = { { 0, "5E4C60", "6A566A" }, { 400, "524A66", "5E5472" }, { 800, "3C4C74", "465880" }, { 1200, "5E4C60", "6A566A" } },
 	["Phantom Harbor"] = { { 0, "384E78", "425A84" }, { 540, "3E5C90", "4A6A9C" }, { 1080, "4A5E86", "566A92" } },
 	["Nuclear Wasteland"] = { { 0, "666A5E", "747666" }, { 420, "384A7C", "425688" }, { 1000, "3A5478", "446084" }, { 1600, "40506C", "4A5C78" } },
-	["Cursed Carnival"] = { { 0, "74485C", "825468" }, { 660, "4A3E88", "564A96" }, { 1500, "7C5060", "8C5E68" } },
+	["Cursed Carnival"] = { { 0, "74485C", "825468" }, { 660, "4A3E88", "564A96" }, { 1250, "7C5468", "8A6072" } },
 }
 
 local z = 0

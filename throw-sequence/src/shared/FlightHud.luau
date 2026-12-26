@@ -10,6 +10,9 @@ local function seq(a: Color3, b: Color3): any
 	return ColorSequence.new(a, b)
 end
 
+-- frames on which the counter ticks over once it has slowed down
+local TICKS = { 160, 165, 169, 174, 179, 186, 192, 198, 203, 209, 215, 222, 228, 236, 245, 254, 263, 272, 281 }
+
 function FlightHud.new(playerGui: any)
 	local self = setmetatable({}, FlightHud)
 	local L = Ui.layer(playerGui, "ThrowFlight", 12)
@@ -24,6 +27,7 @@ function FlightHud.new(playerGui: any)
 	self.symbol = L:text(g, { name = "Symbol", text = "🌱", size = 50, w = 90, cx = 800, cy = 154, z = 5 })
 	self.symbol.inst.TextColor3 = Color3.new(1, 1, 1)
 	L.gui.Enabled = false
+	self.panelSize, self.panelPos = self.panel.inst.Size, self.panel.inst.Position
 	return self
 end
 function FlightHud:show(v: boolean)
@@ -86,7 +90,24 @@ function FlightHud:update(f: number)
 	local p2 = Color3.fromHSV((hue + 0.52) % 1, 0.66, 1)
 	local late1, late2 = hex("BFE2F6"), hex("DCE6C4")
 	self.panel.gradient.Color = seq(late1:Lerp(p1, early), late2:Lerp(p2, early))
-	self.panel.inst.BackgroundTransparency = 0.68 - 0.3 * early
+	self.panel.inst.BackgroundTransparency = 0.7 - 0.24 * early
+	-- it jumps wider on every tick of the counter and creeps back in, and jumps
+	-- further, slightly tilted, when the area changes
+	local tick = 160
+	for _, t in TICKS do
+		if f >= t then
+			tick = t
+		end
+	end
+	local k = 1.03 - 0.16 * math.clamp((f - tick) / 9, 0, 1) * (1 - early)
+	if idx > 8 then
+		k += 0.36 * pop * pop * settle
+	end
+	local size, pos = self.panelSize, self.panelPos
+	local grown = size.X.Offset * (k - 1)
+	self.panel.inst.Size = UDim2.new(size.X.Scale, size.X.Offset + grown, size.Y.Scale, size.Y.Offset)
+	self.panel.inst.Position = UDim2.new(pos.X.Scale, pos.X.Offset + grown * (self.panel.inst.AnchorPoint.X - 0.5), pos.Y.Scale, pos.Y.Offset)
+	self.panel.inst.Rotation = if idx > 8 then (if idx % 2 == 0 then 1 else -1) * 2.6 * pop * settle else 0
 end
 
 return FlightHud

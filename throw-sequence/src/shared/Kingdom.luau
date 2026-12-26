@@ -368,13 +368,15 @@ function Kingdom.island(S: any, lod: number)
 	for s = -1, 1, 2 do
 		rampart(s * 50, -48, s * 150, -54)
 		-- gate tower on a flared foot
-		S:post(V(s * 46, 1, -53), 6, 23, brick)
-		S:post(V(s * 46, 6, -53), 1.4, 21.6, wall2)
-		S:post(V(s * 46, 7, -53), 40, 19, wall)
-		S:post(V(s * 46, 29, -53), 1.6, 20, trim)
-		S:box(s * 46 - 1.6, 31, -43.7, s * 46 + 1.6, 39, -43, side(NAVY))
-		S:post(V(s * 46, 45, -53), 4, 22, trim)
-		S:cone(V(s * 46, 49, -53), 15, 24, if lod == 1 then 14 else 10, function(i) return side(if i % 2 == 0 then ROOF else ROOF2) end)
+		S:post(V(s * 47, 1, -52), 6, 18, brick)
+		S:post(V(s * 47, 6, -52), 1.4, 16.8, wall2)
+		S:post(V(s * 47, 7, -52), 38, 14.8, wall)
+		S:post(V(s * 47, 29, -52), 1.6, 15.8, trim)
+		S:box(s * 47 - 1.6, 31, -44.8, s * 47 + 1.6, 39, -44.1, side(NAVY))
+		S:post(V(s * 47, 44, -52), 7, 17.6, trim)
+		S:post(V(s * 47, 68, -52), 6, 0.5, side(GOLD))
+		S:post(V(s * 47, 67.6, -52), 1.6, 1.6, side(GOLD))
+		S:cone(V(s * 47, 51, -52), 8.7, 17.4, if lod == 1 then 14 else 10, function(i) return side(if i % 2 == 0 then ROOF else ROOF2) end)
 		-- flank wall banner and slit windows
 		local px = s * 77
 		S:box(px - 5, 11, -47.9, px + 5, 24, -47.2, side(NAVY))
@@ -657,7 +659,7 @@ end
 -- Large square studs, six to a check, around the landing spot.
 function Kingdom.studs(S: any, rows: number)
 	local e1, f1 = top(hex("B0937F")), top(hex("D4B8A0"))
-	local e2, f2 = top(hex("CFD2B2")), top(hex("E6E8C6"))
+	local e2, f2 = top(hex("DADBBB")), top(hex("E6E8C6"))
 	local t = Kingdom.TILE
 	local u = t / 6
 	for i = 0, rows - 1 do
@@ -668,8 +670,8 @@ function Kingdom.studs(S: any, rows: number)
 				if math.abs(x) < 30 then
 					for b = 0, 5 do
 						local z = i * t + (b + 0.5) * u
-						S:box(x - 0.46, 0.06, z - 0.46, x + 0.46, 0.11, z + 0.46, if pale then e2 else e1)
-						S:box(x - 0.37, 0.11, z - 0.42, x + 0.37, 0.15, z + 0.32, if pale then f2 else f1)
+						S:box(x - 0.36, 0.06, z - 0.36, x + 0.36, 0.1, z + 0.36, if pale then e2 else e1)
+						S:box(x - 0.29, 0.1, z - 0.31, x + 0.29, 0.12, z + 0.29, if pale then f2 else f1)
 					end
 				end
 			end
