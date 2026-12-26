@@ -1,0 +1,30 @@
+{
+  "name": "SHOOT FOR!",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Assets": { "$path": "assets/baked/Assets.rbxm" }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 24, "CharacterWalkSpeed": 18, "EnableMouseLockOption": false },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "StarterGui": { "$properties": { "ScreenOrientation": "LandscapeSensor" } },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -300, "Gravity": 150 },
+      "Map": { "$path": "assets/baked/Map.rbxm" }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.48, 0.52, 0.58], "OutdoorAmbient": [0.62, 0.68, 0.76], "Brightness": 2.6, "ClockTime": 13.4, "GeographicLatitude": 28,
+        "EnvironmentDiffuseScale": 0.45, "EnvironmentSpecularScale": 0.2, "ExposureCompensation": 0.05, "GlobalShadows": true, "ShadowSoftness": 0.12, "Technology": "ShadowMap",
+        "ColorShift_Top": [0.09, 0.07, 0.03]
+      },
+      "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.2, "Offset": 0.1, "Color": [0.72, 0.87, 1], "Decay": [0.45, 0.66, 0.95], "Glare": 0, "Haze": 0.6 } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.16, "Contrast": 0.06 } },
+      "Rays": { "$className": "SunRaysEffect", "$properties": { "Intensity": 0.04, "Spread": 0.6 } }
+    }
+  }
+}
