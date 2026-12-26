@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "check": "node tools/check.mjs",
+    "server": "node tools/server.mjs",
+    "economy": "node tools/economy.mjs",
     "frames": "node tools/frames.mjs shots 30,60,95,109,130,220,264,291,440,500,562,640,700"
   },
   "devDependencies": {

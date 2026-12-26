@@ -25,9 +25,9 @@ end
 function Fx.new(playerGui: any)
 	local self = setmetatable({ t = 0, rng = Random.new(4242) }, Fx)
 	-- behind the HUD
-	local under = Ui.layer(playerGui, "ThrowFxUnder", 5)
+	local under = Ui.layer(playerGui, "ThrowFxUnder", 5, true)
 	-- in front of it
-	local over = Ui.layer(playerGui, "ThrowFxOver", 20)
+	local over = Ui.layer(playerGui, "ThrowFxOver", 20, true)
 	self.under, self.over = under, over
 
 	------------------------------------------------ vignette

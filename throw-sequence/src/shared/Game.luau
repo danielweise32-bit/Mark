@@ -138,7 +138,7 @@ function Game.start()
 			end
 		end)
 	end
-	hud = GameHud.new(playerGui, {
+	hud = GameHud.new(playerGui, touch, {
 		act = act,
 		menu = function(name: string)
 			Sounds.play("click")

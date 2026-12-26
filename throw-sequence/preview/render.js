@@ -269,6 +269,7 @@ export class RobloxRenderer {
     // 2D
     const x = this.ctx; x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); x.clearRect(0, 0, this.w, this.h);
     const screens = [...this.gui.nodes.values()].filter((n) => n.cls === 'ScreenGui' && n.p.Enabled !== '0').sort((a, b) => (+a.p.DisplayOrder - +b.p.DisplayOrder) || a.id - b.id);
-    for (const s of screens) this.painter.paintRoot(x, s, this.w, this.h);
+    const [l, t, r, b] = this.safe ?? [0, 0, 0, 0];
+    for (const s of screens) { if (s.p.ScreenInsets === 'None' || !this.safe) this.painter.paintRoot(x, s, this.w, this.h); else { x.save(); x.translate(l, t); this.painter.paintRoot(x, s, this.w - l - r, this.h - t - b); x.restore(); } }
   }
 }

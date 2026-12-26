@@ -85,6 +85,11 @@ function Item:show(v: boolean)
 	self.inst.Visible = v
 end
 
+-- Groups only: slide everything up or down by reference pixels.
+function Item:shift(dy: number)
+	self.dy = dy
+	self.layer:placeGroup(self)
+end
 -- Groups only: zoom everything inside about a point given in reference pixels.
 function Item:setZoom(zoom: number, cx: number, cy: number)
 	if self.zoom == zoom then
@@ -102,10 +107,12 @@ end
 local Layer = {}
 Layer.__index = Layer
 
-function Ui.layer(parent: any, name: string, order: number)
+-- `bleed`: cover the whole screen. Every other layer keeps clear of notches and rounded corners.
+function Ui.layer(parent: any, name: string, order: number, bleed: boolean?)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = if bleed then Enum.ScreenInsets.None else Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = order
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -115,10 +122,16 @@ function Ui.layer(parent: any, name: string, order: number)
 	self.conn = Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		self:relayout()
 	end)
+	self.conn2 = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		self:relayout()
+	end)
 	return self
 end
 function Layer:relayout()
-	local vp = Workspace.CurrentCamera.ViewportSize
+	local vp = self.gui.AbsoluteSize -- what is left of the screen inside the safe area
+	if vp.X < 1 or vp.Y < 1 then
+		vp = Workspace.CurrentCamera.ViewportSize
+	end
 	self.vw, self.vh = vp.X, vp.Y
 	self.scale = math.min(vp.X / Config.DESIGN.X, vp.Y / Config.DESIGN.Y)
 	for _, g in self.groups do
@@ -134,7 +147,7 @@ end
 function Layer:placeGroup(g: any)
 	local k = self.scale
 	local off = 1 - g.zoom
-	g.inst.Position = UDim2.fromOffset(g.ax * (self.vw - Config.DESIGN.X * k) + off * g.zx * k, g.ay * (self.vh - Config.DESIGN.Y * k) + off * g.zy * k)
+	g.inst.Position = UDim2.fromOffset(g.ax * (self.vw - Config.DESIGN.X * k) + off * g.zx * k, g.ay * (self.vh - Config.DESIGN.Y * k) + (off * g.zy + g.dy) * k)
 end
 -- Children of a group use reference pixels; ax, ay choose which screen edge it sticks to.
 function Layer:group(ax: number, ay: number, z: number?): any
@@ -143,13 +156,14 @@ function Layer:group(ax: number, ay: number, z: number?): any
 	f.Size = UDim2.fromOffset(0, 0)
 	f.ZIndex = z or 1
 	f.Parent = self.gui
-	local g = setmetatable({ inst = f, layer = self, kind = "group", ax = ax, ay = ay, zoom = 1, zx = 0, zy = 0 }, Item)
+	local g = setmetatable({ inst = f, layer = self, kind = "group", ax = ax, ay = ay, zoom = 1, zx = 0, zy = 0, dy = 0 }, Item)
 	table.insert(self.groups, g)
 	self:relayout()
 	return g
 end
 function Layer:destroy()
 	self.conn:Disconnect()
+	self.conn2:Disconnect()
 	self.gui:Destroy()
 	table.clear(self.items)
 	table.clear(self.groups)

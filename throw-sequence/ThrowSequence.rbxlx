@@ -23,7 +23,7 @@
   <Item class="Players" referent="1">
     <Properties>
       <string name="Name">Players</string>
-      <bool name="CharacterAutoLoads">false</bool>
+      <bool name="CharacterAutoLoads">true</bool>
     </Properties>
   </Item>
   <Item class="ReplicatedStorage" referent="2">
@@ -532,6 +532,550 @@ return Avatar
       </Item>
       <Item class="ModuleScript" referent="6">
         <Properties>
+          <string name="Name">Beasts</string>
+          <string name="Source"><![CDATA[-- The creatures a throw can bring, built from blocks. Each stands on y = 0 and looks along -Z.
+local Kit = require(script.Parent.Kit)
+local Stage = require(script.Parent.Stage)
+local hex = Color3.fromHex
+local V = Vector3.new
+local NEON = Enum.Material.Neon
+
+local Beasts = {}
+Beasts.__index = Beasts
+
+local INK, WHITE = hex("17131C"), hex("FFFFFF")
+local function c(h: string): Color3
+	return Kit.side(hex(h))
+end
+
+-- A pair of eyes on a face whose surface is at z, looking along -Z.
+local function eyes(S: any, x: number, y: number, z: number, s: number, glow: Color3?)
+	for q = -1, 1, 2 do
+		if glow then
+			S:block(V(q * x, y, z - 0.04), V(s * 1.15, s * 0.8, 0.14), glow, NEON)
+		else
+			S:block(V(q * x, y, z - 0.03), V(s, s * 1.25, 0.14), INK)
+			S:block(V(q * x - s * 0.16, y + s * 0.3, z - 0.1), V(s * 0.38, s * 0.38, 0.1), WHITE)
+		end
+	end
+end
+-- Body, four legs and a head. Returns the middle of the head, its half depth and the back.
+local function quad(S: any, o: any): (Vector3, number, number)
+	local w, h, l, leg, lw = o.w, o.h, o.l, o.leg, o.lw
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			local b = V(sx * (w / 2 - lw / 2), 0, sz * (l / 2 - lw / 2 - 0.1))
+			S:at(b, lw, leg + 0.1, lw, o.c2)
+			S:at(b, lw + 0.12, leg * 0.34, lw + 0.12, o.foot or o.c2)
+		end
+	end
+	S:box(-w / 2, leg, -l / 2, w / 2, leg + h, l / 2, o.c)
+	S:box(-w / 2 + 0.2, leg - 0.14, -l / 2 + 0.2, w / 2 - 0.2, leg, l / 2 - 0.2, o.c3 or o.c)
+	local hw, hh, hl = o.hw, o.hh, o.hl
+	local head = V(0, leg + h + (o.up or 0), -l / 2 - hl * 0.28)
+	S:block(head, V(hw, hh, hl), o.head or o.c)
+	return head, hl / 2, l / 2
+end
+local function wing(S: any, s: number, root: Vector3, tip: Vector3, low: Vector3, t: number, a: Color3, b: Color3, mat: any?)
+	local function m(p: Vector3): Vector3
+		return V(p.X * s, p.Y, p.Z)
+	end
+	S:tri(m(root), m(tip), m(low), t, a, mat)
+	S:tri(m(root), m(low), m(V(low.X * 0.45, low.Y - 0.5, low.Z + 0.35)), t, b, mat)
+end
+local function antler(S: any, s: number, b: Vector3, k: number, col: Color3)
+	local function p(x: number, y: number, z: number): Vector3
+		return b + V(s * x, y, z) * k
+	end
+	S:limb(p(0, 0, 0), p(0.5, 0.9, 0.2), 0.2, col, NEON)
+	S:limb(p(0.5, 0.9, 0.2), p(0.9, 2, 0.1), 0.17, col, NEON)
+	S:limb(p(0.9, 2, 0.1), p(0.7, 2.9, -0.2), 0.14, col, NEON)
+	S:limb(p(0.5, 0.9, 0.2), p(0.2, 1.7, -0.5), 0.14, col, NEON)
+	S:limb(p(0.9, 2, 0.1), p(1.6, 2.6, 0.2), 0.13, col, NEON)
+	S:limb(p(0.7, 1.45, 0.15), p(1.5, 1.7, 0), 0.13, col, NEON)
+end
+
+local BUILD: { [string]: any } = {}
+
+function BUILD.snail(S: any)
+	local skin, dark = c("E8C49A"), c("D0A878")
+	S:box(-0.9, 0, -2.6, 0.9, 0.7, 2.3, skin)
+	S:box(-0.7, 0, 2.3, 0.7, 0.4, 3, dark)
+	S:box(-0.75, 0.5, -3, 0.75, 1.9, -1.7, skin)
+	eyes(S, 0.4, 1.3, -3, 0.3)
+	for q = -1, 1, 2 do
+		S:limb(V(q * 0.4, 1.8, -2.5), V(q * 0.6, 3, -2.8), 0.22, dark)
+		S:ball(V(q * 0.6, 3.1, -2.8), 0.5, c("F4DCB8"))
+	end
+	-- shell: rings of pebble grey stepping in to the middle on both sides
+	for i, q in { { 3.7, 1.7, "8C9CB4" }, { 2.9, 2, "A9B8CC" }, { 2, 2.3, "7486A2" }, { 1.1, 2.6, "C6D2E0" } } do
+		S:disc(CFrame.new(0, 2.3, 0.4 + (i - 1) * 0.08), q[2], q[1], c(q[3]))
+	end
+	S:block(V(0, 4.05, 0.5), V(1.2, 0.5, 1.2), c("A9B8CC"))
+end
+
+function BUILD.bunny(S: any)
+	local fur, dark, light = c("C89A6A"), c("A87848"), c("FFF2DE")
+	local head, d, back = quad(S, { w = 1.9, h = 1.6, l = 2.6, leg = 0.6, lw = 0.65, hw = 1.8, hh = 1.7, hl = 1.6, up = 0.4, c = fur, c2 = dark, c3 = light, foot = light })
+	eyes(S, 0.5, head.Y + 0.15, head.Z - d, 0.34)
+	S:block(head + V(0, -0.42, -d), V(0.8, 0.55, 0.35), light)
+	S:block(head + V(0, -0.22, -d - 0.2), V(0.28, 0.2, 0.12), c("F07A9A"))
+	for q = -1, 1, 2 do
+		S:block(CFrame.new(head + V(q * 0.5, 1.7, 0.15)) * CFrame.Angles(0.12, 0, -q * 0.14), V(0.55, 2.2, 0.36), fur)
+		S:block(CFrame.new(head + V(q * 0.5, 1.7, 0.02)) * CFrame.Angles(0.12, 0, -q * 0.14), V(0.28, 1.7, 0.3), c("F6A8B8"))
+	end
+	S:ball(V(0, 1.7, back + 0.25), 1, light)
+end
+
+function BUILD.lamb(S: any)
+	local wool, wool2, face = c("FFFFFF"), c("E6EEF4"), c("4A4252")
+	local head, d, back = quad(S, { w = 2.4, h = 1.9, l = 3, leg = 0.95, lw = 0.6, hw = 1.35, hh = 1.4, hl = 1.4, up = -0.1, c = wool, c2 = face, c3 = wool2, head = face })
+	for i = 0, 11 do
+		local x, z = (i % 3 - 1) * 0.85, (math.floor(i / 3) - 1.5) * 0.85
+		S:ball(V(x, 2.95 + (i % 2) * 0.1, z), 1.2, if i % 2 == 0 then wool else wool2)
+	end
+	for q = -1, 1, 2 do
+		for i = 0, 2 do
+			S:ball(V(q * 1.2, 1.7 + (i % 2) * 0.55, (i - 1) * 0.95), 1.1, if i % 2 == 0 then wool2 else wool)
+		end
+		S:block(CFrame.new(head + V(q * 0.95, 0.15, 0.2)) * CFrame.Angles(0, 0, q * 0.5), V(0.8, 0.3, 0.5), face)
+	end
+	S:ball(head + V(0, 0.8, 0.15), 1.1, wool)
+	eyes(S, 0.36, head.Y, head.Z - d, 0.26)
+	S:ball(V(0, 2.3, back + 0.2), 0.8, wool)
+	-- four-leaf clover on its brow
+	local at = head + V(0, 1.55, -0.1)
+	for i = 0, 3 do
+		local a = i * math.pi / 2 + math.pi / 4
+		S:ball(at + V(math.cos(a) * 0.36, math.sin(a) * 0.36, 0), 0.62, c("4CD028"))
+	end
+	S:block(at - V(0, 0.6, 0), V(0.14, 0.5, 0.14), c("2F9E1C"))
+end
+
+function BUILD.piglet(S: any)
+	local pink, dark, mud = c("FF9EB4"), c("F2809C"), c("6E4428")
+	local head, d, back = quad(S, { w = 2.3, h = 1.8, l = 3, leg = 0.85, lw = 0.75, hw = 1.9, hh = 1.7, hl = 1.5, up = 0, c = pink, c2 = dark, c3 = dark, foot = mud })
+	eyes(S, 0.6, head.Y + 0.3, head.Z - d, 0.3)
+	S:block(head + V(0, -0.2, -d - 0.15), V(1, 0.7, 0.4), dark)
+	for q = -1, 1, 2 do
+		S:block(head + V(q * 0.22, -0.2, -d - 0.36), V(0.18, 0.3, 0.08), c("A83A5C"))
+		S:tri(head + V(q * 0.4, 0.8, -0.2), head + V(q * 1, 0.75, -0.1), head + V(q * 0.95, 1.5, -0.45), 0.3, dark)
+		-- mud splashed up its sides
+		for i = 0, 2 do
+			S:block(V(q * 1.16, 1.15 + (i % 2) * 0.3, (i - 1) * 0.9), V(0.1, 0.7, 0.55), mud)
+		end
+	end
+	for i = 0, 4 do
+		local a = i * 1.5
+		S:block(V(math.sin(a) * 0.25, 2 + math.cos(a) * 0.25, back + 0.12 + i * 0.12), V(0.22, 0.22, 0.2), dark)
+	end
+end
+
+function BUILD.tortoise(S: any)
+	local skin, dark = c("D8C070"), c("B89A4C")
+	local head, d = quad(S, { w = 2.7, h = 0.6, l = 3.3, leg = 0.7, lw = 0.95, hw = 1.2, hh = 1.2, hl = 1.6, up = 0.2, c = dark, c2 = skin, c3 = skin, head = skin })
+	S:block(head + V(0, 0, 0.1), V(1, 1, 1.8), skin)
+	eyes(S, 0.36, head.Y + 0.2, head.Z - d, 0.28)
+	-- domed cactus shell in ribs
+	for i, q in { { 3.3, 3.7, 0.7, "3E9E3A" }, { 2.8, 3.1, 0.6, "52B848" }, { 2, 2.2, 0.5, "66CC54" } } do
+		S:at(V(0, 1.2 + (i - 1) * 0.62, 0.1), q[1], q[3], q[2], c(q[4]))
+	end
+	for i = 0, 8 do
+		local x, z = (i % 3 - 1) * 1.05, (math.floor(i / 3) - 1) * 1.15
+		local y = 3.15 - (math.abs(x) + math.abs(z)) * 0.42
+		S:tri(V(x - 0.13, y, z + 0.1), V(x + 0.13, y, z + 0.1), V(x, y + 0.6, z + 0.1), 0.18, c("FFF4C0"))
+	end
+	-- arms and a flower
+	S:at(V(0, 2.9, 0.2), 0.8, 1.9, 0.8, c("5CC24C"))
+	for q = -1, 1, 2 do
+		S:block(V(q * 0.75, 3.7 - q * 0.2, 0.2), V(0.9, 0.5, 0.5), c("52B848"))
+		S:at(V(q * 1.1, 3.6 - q * 0.2, 0.2), 0.5, 0.9, 0.5, c("5CC24C"))
+	end
+	S:ball(V(0, 4.95, 0.2), 0.75, c("FF6CA8"))
+	S:ball(V(0, 5.15, 0.2), 0.4, c("FFE45C"))
+end
+
+function BUILD.penguin(S: any)
+	local coat, coat2, ice = c("2C4C8C"), c("223C74"), hex("8CE8FF")
+	S:box(-1.4, 0.35, -1.1, 1.4, 2.7, 1.1, coat)
+	S:box(-1.2, 2.7, -1, 1.2, 4.3, 0.95, coat)
+	S:box(-1, 0.4, -1.22, 1, 2.6, -1.08, c("FFFFFF"))
+	S:box(-0.95, 2.75, -1.1, 0.95, 3.75, -0.98, c("FFFFFF"))
+	eyes(S, 0.5, 3.4, -1.1, 0.32)
+	S:block(CFrame.new(0, 3, -1.5) * CFrame.Angles(math.rad(-6), 0, 0), V(0.62, 0.36, 1), ice, NEON)
+	for q = -1, 1, 2 do
+		S:box(q * 0.25, 0, -1.6, q * 1.15, 0.38, 0.2, c("5CB8E8"))
+		S:block(CFrame.new(q * 1.65, 1.75, 0) * CFrame.Angles(0, 0, q * 0.32), V(0.32, 2, 1.1), coat2)
+		S:tri(V(q * 0.5, 4.3, -0.2), V(q * 0.95, 4.3, 0.3), V(q * 1.05, 5.1, 0.1), 0.3, ice, NEON)
+	end
+	S:tri(V(-0.3, 4.3, 0), V(0.3, 4.3, 0), V(0, 5.5, 0.1), 0.34, ice, NEON)
+	S:box(-0.4, 0.4, 1.1, 0.4, 0.8, 1.6, coat2)
+end
+
+function BUILD.panda(S: any)
+	local white, black = c("FAFAF6"), c("2C2832")
+	local head, d, back = quad(S, { w = 2.7, h = 2.1, l = 3.1, leg = 0.95, lw = 1, hw = 2.3, hh = 2, hl = 1.7, up = 0.25, c = white, c2 = black, c3 = black, head = white })
+	S:box(-1.4, 1, -1.3, 1.4, 3.1, -0.5, black)
+	for q = -1, 1, 2 do
+		S:block(head + V(q * 0.55, 0.12, -d - 0.02), V(0.68, 0.76, 0.14), black)
+		S:block(head + V(q * 0.5, 0.2, -d - 0.1), V(0.24, 0.3, 0.1), WHITE)
+		S:block(head + V(q * 0.95, 1.15, 0.2), V(0.75, 0.75, 0.45), black)
+	end
+	S:block(head + V(0, -0.45, -d - 0.12), V(0.9, 0.6, 0.35), c("ECE8E0"))
+	S:block(head + V(0, -0.28, -d - 0.32), V(0.36, 0.24, 0.12), black)
+	S:ball(V(0, 2.2, back + 0.15), 0.8, black)
+	-- bamboo across its mouth
+	for i = -3, 3 do
+		S:disc(CFrame.new(i * 0.62, head.Y - 0.72, head.Z - d - 0.4), 0.56, 0.36, c(if i % 2 == 0 then "7ED03C" else "62B62C"))
+	end
+	for q = -1, 1, 2 do
+		local b = V(q * 2, head.Y - 0.6, head.Z - d - 0.4)
+		S:tri(b, b + V(q * 1.2, 0.8, 0), b + V(q * 0.5, 0.05, 0), 0.12, c("4CC42C"))
+		S:tri(b, b + V(q * 0.5, 1.2, 0), b + V(q * 0.1, 0.5, 0), 0.12, c("38AC1E"))
+	end
+end
+
+function BUILD.bee(S: any)
+	local gold, black = c("FFC928"), c("33260F")
+	for i = 0, 5 do
+		local w = ({ 1.9, 2.4, 2.6, 2.5, 2.1, 1.4 })[i + 1]
+		S:box(-w / 2, 2.3 - w / 2, -1.6 + i * 0.62, w / 2, 2.3 + w / 2, -0.98 + i * 0.62, if i % 2 == 0 then gold else black)
+	end
+	S:tri(V(0, 2.55, 2.1), V(0, 2.05, 2.1), V(0, 2.2, 3.1), 0.4, black)
+	S:block(V(0, 2.5, -2.15), V(1.9, 1.8, 1.2), gold)
+	eyes(S, 0.52, 2.6, -2.75, 0.42)
+	S:block(V(0, 2, -2.78), V(0.5, 0.14, 0.1), black)
+	for q = -1, 1, 2 do
+		S:limb(V(q * 0.4, 3.3, -2.3), V(q * 0.8, 4.1, -2.9), 0.16, black)
+		S:ball(V(q * 0.8, 4.15, -2.9), 0.4, black)
+		wing(S, q, V(0.4, 3.4, -0.3), V(3, 4.9, 0.4), V(2.7, 3.3, 1.4), 0.12, c("D6F4FF"), c("B4E4FA"))
+		for i = 0, 2 do
+			S:limb(V(q * 0.8, 1.4, -0.9 + i * 0.8), V(q * 1.2, 0.3, -1 + i * 0.9), 0.24, black)
+		end
+	end
+	-- crown dripping with honey
+	S:block(V(0, 3.6, -2.1), V(1.2, 0.4, 1), hex("FFE45C"), NEON)
+	for i = -1, 1 do
+		S:tri(V(i * 0.42 - 0.2, 3.8, -2.4), V(i * 0.42 + 0.2, 3.8, -2.4), V(i * 0.46, 4.4, -2.4), 0.3, hex("FFE45C"), NEON)
+	end
+	for i, y in { 0.5, 0.3, 0.6 } do
+		S:block(V((i - 2) * 0.8, 1.15 - y / 2, 0.3 + (i % 2) * 0.5), V(0.36, y + 0.3, 0.36), c("F59A14"))
+	end
+end
+
+function BUILD.fox(S: any)
+	local fur, dark, light = c("F4701E"), c("4A2418"), c("FFF0DC")
+	local head, d, back = quad(S, { w = 1.7, h = 1.5, l = 3, leg = 1.35, lw = 0.55, hw = 1.8, hh = 1.5, hl = 1.4, up = 0.35, c = fur, c2 = dark, c3 = light })
+	S:block(head + V(0, -0.35, -d - 0.35), V(0.8, 0.6, 0.9), light)
+	S:block(head + V(0, -0.15, -d - 0.82), V(0.34, 0.26, 0.14), INK)
+	eyes(S, 0.52, head.Y + 0.18, head.Z - d, 0.32)
+	for q = -1, 1, 2 do
+		S:block(head + V(q * 0.75, -0.35, -d + 0.1), V(0.4, 0.7, 0.5), light)
+		S:tri(head + V(q * 0.2, 0.7, 0), head + V(q * 0.95, 0.7, 0), head + V(q * 0.75, 1.75, 0), 0.4, fur)
+		S:tri(head + V(q * 0.38, 0.72, -0.18), head + V(q * 0.8, 0.72, -0.18), head + V(q * 0.7, 1.4, -0.18), 0.14, dark)
+	end
+	S:block(V(0, 2, -1.52), V(1.1, 1, 0.2), light)
+	-- burning tail
+	local pts = { V(0, 2.4, back), V(0, 2.9, back + 1), V(0, 3.8, back + 1.6), V(0, 4.8, back + 1.5) }
+	S:limb(pts[1], pts[2], 0.7, fur)
+	S:limb(pts[2], pts[3], 1, hex("FF8A1E"), NEON)
+	S:limb(pts[3], pts[4], 0.8, hex("FFC23A"), NEON)
+	for i, q in { { 0.5, 3.4, 1.3 }, { -0.55, 3.9, 1.7 }, { 0.35, 4.6, 1.8 }, { 0, 5.1, 1.4 } } do
+		local b = V(q[1], q[2], back + q[3])
+		S:tri(b - V(0.3, 0, 0), b + V(0.3, 0, 0), b + V(q[1] * 0.4, 1, 0.2), 0.36, hex(if i % 2 == 0 then "FFE45C" else "FF6A1E"), NEON)
+	end
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			S:at(V(sx * 0.58, 0, sz * 1.13), 0.75, 0.24, 0.75, hex("FF8A1E"), NEON)
+		end
+	end
+end
+
+function BUILD.owl(S: any)
+	local coat, dark, light, bolt = c("4C6AB8"), c("34488C"), c("C4D8F8"), hex("FFF05C")
+	S:box(-1.5, 0.5, -1.1, 1.5, 3.1, 1.1, coat)
+	S:box(-1.65, 3.1, -1.2, 1.65, 4.9, 1.1, coat)
+	for i = 0, 2 do
+		for k = -1, 1 do
+			S:block(V(k * 0.7 + (i % 2) * 0.2 - 0.1, 0.95 + i * 0.7, -1.16), V(0.6, 0.5, 0.14), if (i + k) % 2 == 0 then light else c("9CB8EC"))
+		end
+	end
+	for q = -1, 1, 2 do
+		S:disc(CFrame.new(q * 0.72, 4.05, -1.24) * CFrame.Angles(0, math.pi / 2, 0), 0.16, 1.35, light)
+		S:disc(CFrame.new(q * 0.72, 4.05, -1.32) * CFrame.Angles(0, math.pi / 2, 0), 0.16, 0.95, bolt, NEON)
+		S:disc(CFrame.new(q * 0.72, 4.05, -1.4) * CFrame.Angles(0, math.pi / 2, 0), 0.16, 0.5, INK)
+		S:tri(V(q * 0.5, 4.8, -0.6), V(q * 1.6, 4.8, -0.4), V(q * 1.7, 6, -0.5), 0.4, dark)
+		wing(S, q, V(1.4, 3.2, 0), V(4.4, 5.2, 0.5), V(3.7, 2.7, 0.7), 0.34, coat, dark)
+		S:tri(V(q * 2.6, 2.95, 0.6), V(q * 3.7, 2.7, 0.7), V(q * 3.1, 1.6, 0.7), 0.3, light)
+		-- a bolt down each wing
+		S:block(CFrame.new(q * 2.5, 3.85, 0.05) * CFrame.Angles(0, 0, q * 0.9), V(0.24, 1, 0.3), bolt, NEON)
+		S:block(CFrame.new(q * 2.95, 3.6, 0.05) * CFrame.Angles(0, 0, -q * 0.5), V(0.24, 0.8, 0.3), bolt, NEON)
+		S:block(CFrame.new(q * 3.35, 3.7, 0.1) * CFrame.Angles(0, 0, q * 0.9), V(0.24, 0.9, 0.3), bolt, NEON)
+		S:box(q * 0.3, 0, -1.3, q * 1.1, 0.5, 0.1, c("F2A02A"))
+	end
+	S:tri(V(-0.3, 3.75, -1.35), V(0.3, 3.75, -1.35), V(0, 3.1, -1.55), 0.4, c("F2A02A"))
+	S:box(-0.9, 0.7, 1.1, 0.9, 1.4, 2, dark)
+end
+
+function BUILD.crab(S: any)
+	local red, dark, light = c("F24A3A"), c("C42E28"), c("FF9A7C")
+	S:box(-2, 1.1, -1.3, 2, 2.4, 1.2, red)
+	S:box(-1.6, 2.4, -1, 1.6, 2.9, 0.9, light)
+	S:box(-1.7, 0.8, -1.1, 1.7, 1.1, 1, dark)
+	for q = -1, 1, 2 do
+		S:limb(V(q * 0.6, 2.7, -0.9), V(q * 0.7, 3.8, -1.1), 0.3, red)
+		S:ball(V(q * 0.7, 4.1, -1.1), 0.9, WHITE)
+		S:ball(V(q * 0.7, 4.15, -1.38), 0.5, INK)
+		for i = 0, 2 do
+			S:limb(V(q * 1.8, 1.5, -0.6 + i * 0.8), V(q * 3, 1.8, -0.8 + i * 1), 0.36, dark)
+			S:limb(V(q * 3, 1.8, -0.8 + i * 1), V(q * 3.3, 0, -0.9 + i * 1.1), 0.3, red)
+		end
+		-- claws
+		S:limb(V(q * 1.8, 1.8, -1), V(q * 2.6, 2.1, -2.1), 0.6, dark)
+		S:block(CFrame.new(q * 2.5, 2.5, -2.8) * CFrame.Angles(0.2, q * 0.25, 0), V(1.3, 1.5, 1.4), red)
+		S:tri(V(q * 1.95, 2.9, -3.3), V(q * 1.95, 2.2, -3.3), V(q * 2, 2.9, -4.6), 0.7, light)
+		S:tri(V(q * 2.9, 2.9, -3.3), V(q * 2.9, 2.2, -3.3), V(q * 2.5, 2.6, -4.5), 0.6, light)
+	end
+	S:block(V(0, 1.6, -1.34), V(1, 0.16, 0.1), INK)
+	-- coral growing on its back
+	for i, q in { { -1, 0.2, "FF7AC8" }, { 0.1, 0.4, "FFB03C" }, { 1.1, 0.1, "B45CF0" } } do
+		local b, k = V(q[1], 2.8, q[2]), c(q[3])
+		S:limb(b, b + V(0.1, 1.2 + i % 2 * 0.4, 0), 0.36, k)
+		S:limb(b + V(0, 0.6, 0), b + V(0.5, 1.4, 0.1), 0.28, k)
+		S:limb(b + V(0, 0.5, 0), b + V(-0.5, 1.1, -0.1), 0.26, k)
+	end
+end
+
+function BUILD.toad(S: any)
+	local skin, dark, light, slime = c("5AC832"), c("3C9A24"), c("DCF08C"), hex("C8FF3C")
+	S:box(-1.8, 0.5, -1.6, 1.8, 2.5, 1.7, skin)
+	S:box(-1.6, 0.4, -1.75, 1.6, 1.5, -1.5, light)
+	S:box(-2, 1.9, -2.1, 2, 2.9, 0.2, skin)
+	S:box(-1.85, 1.6, -2, 1.85, 1.9, -0.4, INK)
+	S:box(-1.85, 1.2, -2.05, 1.85, 1.6, -0.4, light)
+	for q = -1, 1, 2 do
+		S:ball(V(q * 1.15, 3.1, -1.2), 1.4, skin)
+		S:block(V(q * 1.15, 3.2, -1.86), V(0.75, 0.5, 0.2), slime, NEON)
+		S:block(V(q * 1.15, 3.2, -1.95), V(0.2, 0.5, 0.14), INK)
+		S:box(q * 1.5, 0, 0, q * 2.7, 1.8, 1.8, dark)
+		S:box(q * 1.6, 0, -0.9, q * 3, 0.36, 0.9, dark)
+		S:limb(V(q * 1.4, 1.3, -1.4), V(q * 1.9, 0.1, -2), 0.6, dark)
+		S:box(q * 1.4, 0, -2.6, q * 2.4, 0.3, -1.7, dark)
+	end
+	for _, q in { { -0.9, 2.55, 0.9, 0.9 }, { 0.8, 2.6, 1.1, 0.75 }, { 0, 2.95, -0.4, 0.8 }, { -1.1, 2.9, -0.4, 0.5 }, { 1.85, 1.9, 0.8, 0.7 }, { -1.85, 1.6, 1, 0.8 } } do
+		S:ball(V(q[1], q[2], q[3]), q[4], slime, NEON)
+	end
+	S:block(V(0.5, 1, -2.1), V(0.7, 0.16, 0.5), c("F0508C"))
+	S:block(V(0.5, 0.6, -2.3), V(0.6, 0.9, 0.16), c("F0508C"))
+end
+
+function BUILD.unicorn(S: any)
+	local coat, coat2 = c("FFE4F4"), c("F8C4E4")
+	local mane = { "FF6CB4", "FFB03C", "FFF05C", "6CE88C", "5CC8FF", "B47CFF" }
+	local head, d, back = quad(S, { w = 1.8, h = 1.7, l = 3.3, leg = 1.9, lw = 0.65, hw = 1.25, hh = 1.3, hl = 2, up = 1.5, c = coat, c2 = coat2, c3 = coat2, foot = c("FF6CB4") })
+	S:limb(V(0, 3.2, -1.3), head + V(0, -0.2, 0.4), 1.15, coat)
+	S:block(head + V(0, -0.2, -d - 0.05), V(1, 0.85, 0.4), coat2)
+	eyes(S, 0.4, head.Y + 0.2, head.Z - d + 0.02, 0.28)
+	for q = -1, 1, 2 do
+		S:block(head + V(q * 0.68, 0.15, -0.3), V(0.1, 0.45, 0.4), INK)
+		S:tri(head + V(q * 0.25, 0.6, 0.5), head + V(q * 0.6, 0.6, 0.5), head + V(q * 0.55, 1.2, 0.5), 0.3, coat2)
+	end
+	-- striped horn
+	for i = 0, 5 do
+		local w = 0.52 - i * 0.075
+		S:block(CFrame.new(head + V(0, 0.75 + i * 0.32, -0.45 - i * 0.12)) * CFrame.Angles(0.36, i * 0.5, 0), V(w, 0.36, w), hex(if i % 2 == 0 then "FF5CA8" else "FFFFFF"), NEON)
+	end
+	for i, h in mane do
+		local u = (i - 1) / 5
+		S:block(V(0, head.Y + 0.75 - u * 2.1, head.Z + 0.55 + u * 1.1), V(0.6, 0.75, 0.9), c(h))
+		S:block(CFrame.new(0, 3.2 - u * 1.9, back + 0.35 + math.sin(u * 2.6) * 0.6) * CFrame.Angles(0.3, 0, 0), V(0.62 - u * 0.1, 0.6, 0.55), c(h))
+	end
+end
+
+function BUILD.rhino(S: any)
+	local rock, dark, hot, hot2 = c("4C404C"), c("352C38"), hex("FF6A14"), hex("FFC83A")
+	local head, d, back = quad(S, { w = 3, h = 2.5, l = 4, leg = 1.1, lw = 1.15, hw = 2.1, hh = 1.9, hl = 2.2, up = -0.7, c = rock, c2 = dark, c3 = hot, foot = c("6A5A64") })
+	S:box(-1.65, 2.2, -2.2, 1.65, 3.9, -1, dark)
+	S:box(-1.6, 2.6, 0.4, 1.6, 3.8, 1.7, c("5C4E5A"))
+	eyes(S, 0.7, head.Y + 0.35, head.Z - d, 0.4, hot2)
+	S:block(head + V(0, -0.55, -d - 0.1), V(1.7, 0.8, 0.5), dark)
+	local n = head + V(0, 0.2, -d + 0.1)
+	S:limb(n, n + V(0, 1.1, -0.7), 0.7, hot, NEON)
+	S:limb(n + V(0, 1, -0.65), n + V(0, 2, -0.8), 0.44, hot2, NEON)
+	S:limb(head + V(0, 0.8, -0.2), head + V(0, 1.7, -0.4), 0.46, hot, NEON)
+	for q = -1, 1, 2 do
+		S:block(head + V(q * 0.85, 1.1, 0.7), V(0.5, 0.7, 0.3), dark)
+		-- cracks with the fire showing through
+		for _, k in { { 3.1, -0.4, 0.5, 1.5 }, { 2.4, 0.2, -0.6, 1.2 }, { 1.9, -0.7, 0.7, 0.9 }, { 2.9, 1.15, -0.5, 1.4 }, { 2, 1.2, 0.4, 0.9 } } do
+			S:block(CFrame.new(q * 1.52, k[1], k[2]) * CFrame.Angles(k[3], 0, 0), V(0.24, k[4], 0.2), if k[4] > 1.3 then hot2 else hot, NEON)
+		end
+	end
+	for i = 0, 3 do
+		local z = -1 + i * 0.85
+		S:tri(V(-0.45, 3.6, z), V(0.45, 3.6, z), V(0, 4.8 - i * 0.15, z + 0.2), 0.5, if i % 2 == 0 then hot else dark, if i % 2 == 0 then NEON else nil)
+	end
+	S:limb(V(0, 3, back), V(0, 2, back + 0.7), 0.3, dark)
+	S:ball(V(0, 1.9, back + 0.75), 0.6, hot, NEON)
+end
+
+function BUILD.wolf(S: any)
+	local fur, dark, light, glow = c("3A2C5C"), c("261C42"), c("5A4888"), hex("C05CFF")
+	local head, d, back = quad(S, { w = 2, h = 1.8, l = 3.6, leg = 1.8, lw = 0.7, hw = 1.8, hh = 1.6, hl = 1.6, up = 0.5, c = fur, c2 = dark, c3 = dark })
+	S:box(-1.3, 2.2, -2.1, 1.3, 4.1, -0.7, light)
+	for i = 0, 5 do
+		local a = (i - 2.5) * 0.55
+		local b = V(math.sin(a) * 1.2, 3.3 + math.cos(a) * 0.8, -1)
+		S:tri(b - V(0.35, 0, 0), b + V(0.35, 0, 0), b + V(math.sin(a) * 0.9, math.cos(a) * 1, 0.8), 0.4, if i % 2 == 0 then fur else light)
+	end
+	S:block(head + V(0, -0.35, -d - 0.5), V(1, 0.75, 1.2), fur)
+	S:block(head + V(0, -0.72, -d - 0.45), V(0.85, 0.16, 1.05), WHITE)
+	S:block(head + V(0, -0.1, -d - 1.1), V(0.4, 0.3, 0.14), INK)
+	eyes(S, 0.5, head.Y + 0.25, head.Z - d, 0.46, glow)
+	for q = -1, 1, 2 do
+		S:tri(head + V(q * 0.2, 0.75, 0.1), head + V(q * 0.9, 0.75, 0.1), head + V(q * 0.75, 1.8, 0.1), 0.42, dark)
+		S:tri(head + V(q * 0.36, 0.78, -0.12), head + V(q * 0.76, 0.78, -0.12), head + V(q * 0.7, 1.45, -0.12), 0.12, glow, NEON)
+		for i = 0, 2 do
+			S:block(CFrame.new(q * 1.02, 2.9 - i * 0.35, 0.2 + i * 0.6) * CFrame.Angles(0.5, 0, 0), V(0.12, 0.7, 0.18), glow, NEON)
+		end
+		for sz = -1, 1, 2 do
+			S:at(V(q * 0.65, 0, sz * 1.35), 0.9, 0.2, 0.9, glow, NEON)
+		end
+	end
+	-- a tail that comes apart into smoke
+	S:limb(V(0, 3.3, back), V(0, 3.6, back + 1.3), 0.9, fur)
+	S:limb(V(0, 3.6, back + 1.2), V(0, 4.5, back + 2), 0.75, light)
+	for i = 0, 3 do
+		S:block(CFrame.new((i % 2 - 0.5) * 0.7, 4.6 + i * 0.4, back + 2 + (i % 3) * 0.25) * CFrame.Angles(i, i * 0.7, 0), V(0.55, 0.55, 0.55) * (1 - i * 0.16), glow, NEON)
+	end
+end
+
+function BUILD.stag(S: any)
+	local coat, dark, light, star = c("A8C4F8"), c("7490D8"), c("F4F8FF"), hex("FFF6B0")
+	local head, d, back = quad(S, { w = 1.8, h = 1.8, l = 3.4, leg = 2.2, lw = 0.55, hw = 1.2, hh = 1.3, hl = 1.7, up = 1.6, c = coat, c2 = dark, c3 = light, foot = c("FFE07A") })
+	S:limb(V(0, 3.7, -1.3), head + V(0, -0.2, 0.3), 1.1, coat)
+	S:box(-0.6, 2.9, -2, 0.6, 4.4, -1.5, light)
+	S:block(head + V(0, -0.25, -d - 0.1), V(0.85, 0.75, 0.5), light)
+	S:block(head + V(0, 0, -d - 0.36), V(0.32, 0.24, 0.12), INK)
+	eyes(S, 0.38, head.Y + 0.25, head.Z - d, 0.28)
+	for q = -1, 1, 2 do
+		S:block(CFrame.new(head + V(q * 0.85, 0.45, 0.4)) * CFrame.Angles(0, 0, q * 0.4), V(0.7, 0.34, 0.25), dark)
+		antler(S, q, head + V(q * 0.3, 0.6, 0.2), 0.95, star)
+		-- stars along its flank
+		for i, p in { { 3.5, -0.9 }, { 2.9, -0.1 }, { 3.6, 0.5 }, { 3, 1.2 } } do
+			S:block(CFrame.new(q * 0.92, p[1], p[2]) * CFrame.Angles(math.pi / 4, 0, 0), V(0.1, 0.4 - i % 2 * 0.12, 0.4 - i % 2 * 0.12), star, NEON)
+		end
+	end
+	S:ball(head + V(0, 0.75, -0.55), 0.5, star, NEON)
+	S:ball(V(0, 4, back + 0.2), 0.9, light)
+	-- a small moon behind its shoulders
+	for i = 0, 8 do
+		local a = math.rad(-70 + i * 35 * 0.8)
+		S:block(CFrame.new(math.cos(a) * 1.1, 6.6 + math.sin(a) * 1.1, 1.1) * CFrame.Angles(0, 0, a), V(0.16 + 0.3 * math.sin(i / 8 * math.pi), 0.62, 0.3), star, NEON)
+	end
+end
+
+function BUILD.dragon(S: any)
+	local skin, dark, belly, glow, blue = c("5A2CB8"), c("3C1C88"), c("F08CE8"), hex("FF6CF0"), hex("5CE0FF")
+	local head, d, back = quad(S, { w = 2.6, h = 2.3, l = 3.7, leg = 1.3, lw = 1, hw = 2, hh = 1.6, hl = 2.1, up = 1.7, c = skin, c2 = dark, c3 = belly, foot = belly })
+	S:limb(V(0, 3, -1.4), head + V(0, -0.2, 0.5), 1.4, skin)
+	S:box(-0.95, 1.3, -2, 0.95, 3.5, -1.8, belly)
+	S:block(head + V(0, -0.25, -d - 0.4), V(1.5, 0.9, 1), skin)
+	S:block(head + V(0, -0.75, -d - 0.3), V(1.3, 0.2, 1), belly)
+	eyes(S, 0.6, head.Y + 0.3, head.Z - d, 0.44, blue)
+	for q = -1, 1, 2 do
+		S:block(head + V(q * 0.4, -0.05, -d - 0.92), V(0.24, 0.2, 0.1), glow, NEON)
+		S:limb(head + V(q * 0.6, 0.6, 0.4), head + V(q * 1.1, 1.5, 1), 0.42, belly)
+		S:limb(head + V(q * 1.1, 1.5, 1), head + V(q * 1, 2.3, 1.2), 0.26, glow, NEON)
+		wing(S, q, V(1.1, 3.5, -0.4), V(4.6, 6.6, 0.8), V(4.4, 3.4, 1.4), 0.22, dark, skin)
+		S:tri(V(q * 1.1, 3.6, -0.6), V(q * 4.7, 6.8, 0.7), V(q * 4.4, 6.3, 0.7), 0.4, glow, NEON)
+		for i, p in { { 2.4, 4.6 }, { 3.2, 5.2 }, { 3.6, 4.2 }, { 2.6, 3.7 }, { 4, 5.5 } } do
+			local s = 0.34 - i % 3 * 0.07
+			S:block(CFrame.new(q * p[1], p[2], 0.62) * CFrame.Angles(0, 0, math.pi / 4), V(s, s, 0.6), if i % 2 == 0 then blue else WHITE, NEON)
+		end
+		for i, p in { { 3, -0.6 }, { 2.3, 0.2 }, { 3.1, 0.9 }, { 2, 1.2 } } do
+			local s = 0.36 - i % 2 * 0.12
+			S:block(CFrame.new(q * 1.32, p[1], p[2]) * CFrame.Angles(math.pi / 4, 0, 0), V(0.1, s, s), if i % 2 == 0 then glow else WHITE, NEON)
+		end
+	end
+	for i = 0, 4 do
+		local z = -1.2 + i * 0.75
+		S:tri(V(0, 3.6, z - 0.32), V(0, 3.6, z + 0.32), V(0, 4.6 - i * 0.1, z + 0.3), 0.3, blue, NEON)
+	end
+	S:limb(V(0, 2.7, back - 0.2), V(0, 1.8, back + 1.5), 1.1, skin)
+	S:limb(V(0, 1.8, back + 1.4), V(0.7, 1.7, back + 2.8), 0.75, dark)
+	S:tri(V(0.3, 1.7, back + 2.8), V(1.3, 1.9, back + 2.7), V(1.1, 2.2, back + 4), 0.4, glow, NEON)
+end
+
+function BUILD.aurochs(_: any, model: any)
+	-- the giant itself, small enough for a pen
+	local giant = require(script.Parent.Aurochs).new(model, CFrame.new(), 0.003)
+	for _, p in giant.model:GetChildren() do
+		if p:IsA("BasePart") then
+			p.CFrame = CFrame.new(-0.15, 0.16, -4.4) * p.CFrame
+			p.Parent = model
+		end
+	end
+	giant.model:Destroy()
+end
+
+---------------------------------------------------------------- variants
+local function dye(variant: string, color: Color3, i: number): Color3
+	local l = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+	if variant == "gold" then
+		return hex("8A5206"):Lerp(hex("FFE25A"), math.clamp(l * 0.9 + 0.25, 0, 1))
+	elseif variant == "ruby" then
+		return hex("5C0420"):Lerp(hex("FF6A80"), math.clamp(l * 0.9 + 0.2, 0, 1))
+	elseif variant == "diamond" then
+		return hex("2C7CC8"):Lerp(hex("E4FCFF"), math.clamp(l * 0.8 + 0.3, 0, 1))
+	elseif variant == "rainbow" then
+		return Color3.fromHSV((i * 0.083) % 1, 0.7, 0.55 + 0.45 * l)
+	end
+	return color
+end
+
+function Beasts.new(id: string, variant: string, parent: any): any
+	local m = Kit.model("Creature", nil)
+	BUILD[id](Stage.new(m, CFrame.new(), 1), m)
+	local self = setmetatable({ id = id, model = m, parts = {}, list = {}, k = 1 }, Beasts)
+	local top, wide = 0, 0
+	for i, p in m:GetChildren() do
+		if variant ~= "normal" and not (id == "aurochs" and variant == "ruby") then
+			p.Color = dye(variant, p.Color, i)
+		end
+		self.parts[i] = { cf = p.CFrame, size = p.Size }
+		self.list[i] = p
+		local half = p.Size / 2
+		local r, u, l = p.CFrame.RightVector, p.CFrame.UpVector, p.CFrame.LookVector
+		top = math.max(top, p.CFrame.Y + math.abs(r.Y) * half.X + math.abs(u.Y) * half.Y + math.abs(l.Y) * half.Z)
+		wide = math.max(wide, math.abs(p.CFrame.X) + math.abs(r.X) * half.X + math.abs(u.X) * half.Y + math.abs(l.X) * half.Z)
+	end
+	self.height, self.width = top, wide * 2
+	m.Parent = parent
+	return self
+end
+-- Stands the creature on `cf`; `k` scales it (used while it pops up).
+function Beasts:place(cf: CFrame, k: number)
+	local cfs = table.create(#self.list)
+	local resize = k ~= self.k
+	for i, q in self.parts do
+		cfs[i] = cf * (q.cf.Rotation + q.cf.Position * k)
+		if resize then
+			self.list[i].Size = q.size * k
+		end
+	end
+	self.k = k
+	workspace:BulkMoveTo(self.list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+function Beasts:destroy()
+	self.model:Destroy()
+end
+
+return Beasts
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[-- Everything you are likely to tune lives here.
 local Config = {}
@@ -591,16 +1135,13 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="7">
+      <Item class="ModuleScript" referent="8">
         <Properties>
           <string name="Name">Director</string>
           <string name="Source"><![CDATA[-- Runs the sequence: waits on the aiming screen, then plays one throw from start to finish
 -- on a frame clock that begins at the click, and goes back to aiming.
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local S = script.Parent
 local Config = require(S.Config)
@@ -616,11 +1157,14 @@ local FlightHud = require(S.FlightHud)
 local RevealHud = require(S.RevealHud)
 local Fx = require(S.Fx)
 local Timeline = require(S.Timeline)
+local Rules = require(S.Rules)
+local Zones = require(S.Zones)
+local Beasts = require(S.Beasts)
+local Sounds = require(S.Sounds)
 
 local hex = Color3.fromHex
 local V = Vector3.new
 local curve = Timeline.curve
-local Director = {}
 
 local HIDDEN = CFrame.new(0, -5000, 0)
 local FOCAL = Config.DESIGN.Y / 2 / math.tan(math.rad(Config.OPENING_FOV) / 2)
@@ -727,6 +1271,23 @@ local function flightCamera(f: number): CFrame
 	return CFrame.new(Config.LANE_X, Timeline.CAMERA_Y(f), Timeline.CAMERA_Z(f)) * CFrame.Angles(-pitch, 0, 0)
 end
 
+-- A throw that falls short follows the recorded flight up to frame `at`, then comes down over
+-- `n` frames to where its camera stops, and carries on with the recorded landing from there.
+-- Returns nil for a throw that goes all the way.
+local LANDED = 289
+local function planFlight(stop: number): any
+	if stop < Rules.FAR + 340 then
+		return nil
+	end
+	local room = Timeline.CAMERA_Z(114.5) - stop
+	local at = math.clamp(Rules.frameAt(stop + math.min(1400, room * 0.85)), 114.5, 262)
+	local z0 = Timeline.CAMERA_Z(at)
+	local v0 = Timeline.CAMERA_Z(at + 0.5) - Timeline.CAMERA_Z(at - 0.5)
+	local n = math.clamp(1.7 * (stop - z0) / v0, 14, 30)
+	local mean = (stop - z0) / n
+	return { at = at, n = n, z0 = z0, z1 = stop, v0 = math.max(v0, 2.6 * mean), v1 = math.max(-8, mean), y0 = Timeline.CAMERA_Y(at), h0 = Timeline.HORIZON(at), skip = LANDED - n - at, shift = stop - Rules.FAR }
+end
+
 local function smooth(f: number, a: number, b: number): number
 	local t = math.clamp((f - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
@@ -791,7 +1352,10 @@ function Show.new(playerGui: any, touch: boolean)
 	for i = 1, 3 do
 		self.pool[i] = Kit.cylinder(self.root, HIDDEN, 0.02, 1, hex("FFFFFF"), Enum.Material.Neon, 1)
 	end
+	-- the same container at the size it has on the lane, for reveals where the item came down
+	self.item = Vessel.newCloseUp(self.root, 3, "FieldItem")
 	self.world = World.new(self.root, touch)
+	self.land = LAND
 	self:aim()
 	return self
 end
@@ -801,7 +1365,7 @@ function Show:aim()
 	self.mode, self.clock = "aim", 0
 	Workspace:SetAttribute("ThrowState", "aim")
 	self.hud:reset()
-	self.flightHud:show(false)
+	self.flightHud:reset()
 	self.reveal:reset()
 	self.fx:clear()
 	self.avatar:setVisible(true)
@@ -821,11 +1385,27 @@ function Show:aim()
 	self:splashAt(0, 0)
 	self.sky:setHaze(OPENING_HAZE)
 	self.sky:setClouds(true)
-	self.stage = nil
+	self.item:setVisible(false)
+	if self.beast then
+		self.beast:destroy()
+	end
+	self.beast, self.field, self.plan, self.track, self.held = nil, nil, nil, nil, nil
+	self.land = LAND
 	self.last = 0
 	self:tone(0, 0, Color3.new(1, 1, 1))
 	self.camera.FieldOfView = Config.OPENING_FOV
 	self.camera.CFrame = Config.OPENING_CAMERA
+end
+-- While the player is on the plaza: the aiming screen steps aside.
+function Show:rest(v: boolean)
+	if v then
+		self:aim()
+		self.hud:hideAll()
+		self.sky:setClouds(false)
+		self.sky:setHaze(0.35)
+	else
+		self:aim()
+	end
 end
 -- Soft glow of the item, 0 to 1.
 function Show:light(a: number, color: Color3?, p: Vector3?)
@@ -844,7 +1424,7 @@ function Show:splashAt(radius: number, a: number)
 		local r = math.max(0.1, radius * (1.12 - 0.12 * i))
 		d.Transparency = 1 - a * ({ 0.1, 0.07, 0.06, 0.06 })[i]
 		d.Size = V(0.06, r * 2, r * 2)
-		d.CFrame = CFrame.new(LAND + V(0, 0.08 + i * 0.03, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		d.CFrame = CFrame.new(self.land + V(0, 0.08 + i * 0.03, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	end
 end
 function Show:tone(saturation: number, contrast: number, tint: Color3)
@@ -853,19 +1433,31 @@ function Show:tone(saturation: number, contrast: number, tint: Color3)
 	self.grade.TintColor = tint
 end
 
-function Show:throw()
+-- The throw in the recording.
+Show.REFERENCE = { power = 20, grade = "PERFECT!", gain = "+20 POWER", boost = true, after = "0", stop = Rules.FAR, result = Rules.REFERENCE }
+
+-- Meter value right now.
+function Show:value(): number
+	return OpeningHud.valueAt(self.held or Timeline.sweep(self.clock))
+end
+-- Stops the marker where it is, for a click that comes before the far areas are built.
+function Show:hold()
+	self.held = self.held or Timeline.sweep(self.clock)
+	self.world.hurry = true
+end
+-- Starts a throw. `plan`: power 0-20, grade, gain, boost, after (carrots left), stop (world Z
+-- where the camera comes to rest) and result, which may also be filled in while it flies.
+function Show:throw(plan: any)
 	if self.mode ~= "aim" then
 		return
 	end
-	if not self.world.ready then
-		self.world.hurry = true
-		self.queued = true -- still building the far end of the trench; go as soon as it stands
-		return
-	end
-	self.queued = false
+	self.plan = plan
+	self.track = planFlight(plan.stop)
+	self.land = LAND + V(0, 0, if self.track then self.track.shift else 0)
 	self.mode = "throw"
 	Workspace:SetAttribute("ThrowState", "throw")
-	self.markerFrom = Timeline.sweep(self.clock)
+	self.markerFrom = self.held or Timeline.sweep(self.clock)
+	self.held = nil
 	self.clock = 0
 	self.last = Timeline.CLICK - 0.001
 	self.fx.rng = Random.new(4242)
@@ -875,12 +1467,12 @@ end
 ---------------------------------------------------------------- aiming
 function Show:stepAim(dt: number)
 	self.clock += dt
-	local y = Timeline.sweep(self.clock)
+	local y = self.held or Timeline.sweep(self.clock)
 	self.hud:setMarker(y, "+" .. OpeningHud.valueAt(y))
 	self.avatar:twinkle(self.clock, true)
-	if self.queued and self.world.ready then
-		self:throw()
-	end
+	-- set every frame: a character that spawns moves the camera to itself
+	self.camera.FieldOfView = Config.OPENING_FOV
+	self.camera.CFrame = Config.OPENING_CAMERA
 end
 
 ---------------------------------------------------------------- one-off cues
@@ -908,19 +1500,20 @@ local GOLD, LIME = hex("FFD23A"), hex("8CF04A")
 
 ---------------------------------------------------------------- frames 30-121: the throw
 function Show:throwPart(f: number)
-	local hud, fx, avatar = self.hud, self.fx, self.avatar
-	-- the pill snaps up to a perfect +20 however the click was timed
+	local hud, fx, avatar, plan = self.hud, self.fx, self.avatar, self.plan
+	-- a perfect throw snaps the pill to the very top; any other settles on its number
+	local rest = if plan.power >= 20 then 121 else OpeningHud.ZERO_Y - (OpeningHud.ZERO_Y - OpeningHud.TOP_Y) * plan.power / 20
 	local u = math.clamp((f - 30) / 13.5, 0, 1)
-	local y = self.markerFrom + (121 - self.markerFrom) * (1 - (1 - u) ^ 5)
-	hud:setMarker(y, "+20")
+	local y = self.markerFrom + (rest - self.markerFrom) * (1 - (1 - u) ^ 5)
+	hud:setMarker(y, "+" .. plan.power)
 
 	self:cue(f, 30.5, function()
-		hud.carrots:setText("0")
+		hud.carrots:setText(plan.after)
 		avatar.item:setRainbow(0)
 	end)
 	local rng = fx.rng
 	-- clovers boil up round the avatar and drift apart
-	self:during(f, 31, 40, 0.32, function(i)
+	self:during(f, 31, 40, 6.4 / math.max(plan.power, 5), function(i)
 		local a = rng:NextNumber(-math.pi, 0) * 0.98 - 0.03
 		local speed = rng:NextNumber(800, 3300)
 		fx:clover({ x = 580 + rng:NextNumber(-150, 210), y = 640 + rng:NextNumber(-90, 60), vx = math.cos(a) * speed * 1.15, vy = math.sin(a) * speed * 0.8, drag = 4.4, g = 40, rot = rng:NextNumber(-40, 40), spin = rng:NextNumber(-50, 50), size = rng:NextNumber(48, 84) + 76 * rng:NextNumber(0, 1) ^ 2, life = rng:NextNumber(0.6, 1.25), grow = 0.08, out = 0.3 }, true)
@@ -943,26 +1536,30 @@ function Show:throwPart(f: number)
 	local surge = if f < 42 then pulse(f, 39, 99, 0.7) else 1 - smooth(f, 42, 53)
 	self.glow.Transparency = 1 - 0.62 * smooth(f, 30.2, 31.6) * (1 - 0.6 * smooth(f, 54, 80)) * (1 - smooth(f, 114, 118))
 	self:tone(0, 0, Color3.new(1, 1, 1))
-	fx:flash(if f < 58 then hex("FFC53C") else hex("4CF06A"), if f < 58 then 0.3 * surge else 0.4 * pulse(f, 60, 9, 1.4))
+	fx:flash(if f < 58 then hex("FFC53C") else hex("4CF06A"), if f < 58 then 0.3 * surge else 0.02 * plan.power * pulse(f, 60, 9, 1.4))
 	hud:setGlow(0.5 * smooth(f, 30.5, 34) * (1 - smooth(f, 86, 89)), if f < 61 then hex("FFE27A") else hex("C8F48A"))
 	if f < 59.5 then
 		hud:setPromptTint(smooth(f, 30.5, 33))
 	end
-	hud:setPlaqueDim(smooth(f, 30, 31.5))
-	self:cue(f, 39.6, function()
-		hud.plaque:show(false)
-	end)
-	self:cue(f, 45.4, function()
-		hud.spent:show(true)
-	end)
-	if f < 39.6 then
+	hud:setPlaqueDim(if plan.boost then smooth(f, 30, 31.5) else 1)
+	if plan.boost then
+		self:cue(f, 39.6, function()
+			hud.plaque:show(false)
+		end)
+		self:cue(f, 45.4, function()
+			hud.spent:show(true)
+		end)
+	end
+	if not plan.boost then
+		hud:setPlaquePop(1)
+	elseif f < 39.6 then
 		hud:setPlaquePop(1 + 0.24 * pulse(f, 32, 4, 2) - 0.07 * smooth(f, 35, 38))
 	elseif f < 60 then
 		hud:setPlaquePop(0.5 + 0.52 * smooth(f, 45.6, 49.6) - 0.02 * smooth(f, 51, 55))
 	end
 
 	self:cue(f, 59.5, function()
-		hud:perfect()
+		hud:verdict(plan.grade, plan.gain)
 	end)
 	if f >= 59.5 then
 		local t = math.clamp((f - 59.8) / 5.5, 0, 1)
@@ -1042,9 +1639,35 @@ function Show:throwPart(f: number)
 end
 
 ---------------------------------------------------------------- flight
+local function areaAt(z: number): number
+	for i, d in Zones do
+		if z > d.to then
+			return i
+		end
+	end
+	return #Zones
+end
+function Show:cameraAt(f: number): CFrame
+	local t = self.track
+	if not t or f < LANDED - t.n then
+		return flightCamera(f)
+	end
+	local z, y, horizon = 0, Timeline.CAMERA_Y(f), Timeline.HORIZON(f)
+	if f >= LANDED then
+		z = Timeline.CAMERA_Z(f) + t.shift
+	else
+		local u = 1 - (LANDED - f) / t.n
+		local a, b = u * u, u * u * u
+		z = (2 * b - 3 * a + 1) * t.z0 + (b - 2 * a + u) * t.n * t.v0 + (3 * a - 2 * b) * t.z1 + (b - a) * t.n * t.v1
+		local w = smooth(u, 0, 0.75)
+		y = t.y0 + (y - t.y0) * w
+		horizon = t.h0 + (horizon - t.h0) * w
+	end
+	return CFrame.new(Config.LANE_X, y, z) * CFrame.Angles(-math.atan((357 - horizon) / FOCAL), 0, 0)
+end
 -- Where the projectile sits: dead centre of the picture, THROW_RANGE ahead.
 function Show:flightPoint(f: number): Vector3
-	local cf = flightCamera(f)
+	local cf = self:cameraAt(f)
 	return (cf * CFrame.new(0.65, -0.55, -THROW_RANGE)).Position
 end
 -- `facing`: turn the open end towards this point, as when it swings round in the hand.
@@ -1062,7 +1685,9 @@ function Show:showProjectile(p: Vector3, f: number, glow: number, facing: Vector
 end
 
 function Show:flightPart(f: number)
-	local cf = flightCamera(f)
+	local cf = self:cameraAt(f)
+	local short = self.track ~= nil and f >= LANDED - self.track.n
+	local eq = if short then Rules.frameAt(cf.Position.Z) else f
 	if f >= 114 then
 		self.camera.CFrame = cf
 		-- the picture warms and flattens for a moment as the item comes down
@@ -1071,10 +1696,14 @@ function Show:flightPart(f: number)
 	end
 	self.flightHud:show(f >= 108.6 and f < 339)
 	if f >= 108.6 and f < 339 then
-		self.flightHud:update(math.min(f, 320))
+		if short then
+			self.flightHud:update(math.min(f, 320), math.min(eq, LANDED), areaAt(if f < 285 then cf.Position.Z - THROW_RANGE else self.land.Z))
+		else
+			self.flightHud:update(math.min(f, 320))
+		end
 	end
 	-- the eclipse hangs over the end of the lane, always drawn in front of the haze
-	if f >= 236 then
+	if eq >= 236 then
 		local at = V(Config.LANE_X, Config.FLOOR_Y + 253, Config.LANE_END - 20)
 		local eye = self.camera.CFrame.Position
 		local d = at - eye
@@ -1083,7 +1712,7 @@ function Show:flightPart(f: number)
 		self.eclipse:place(CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, f * 0.004), 135 * k)
 	end
 	if f >= 114 and f < 290 then
-		local p = self:flightPoint(f):Lerp(LAND + V(0, 1.3, 0), smooth(f, 285.5, 290))
+		local p = self:flightPoint(f):Lerp(self.land + V(0, 1.3, 0), smooth(f, 285.5, 290))
 		self:showProjectile(p, f, 0)
 	end
 	if f >= 114.5 and f < 296 then
@@ -1093,7 +1722,7 @@ function Show:flightPart(f: number)
 		if f > 287.5 then
 			-- it falls behind the item and what is left of it blows away
 			local ray = cf:VectorToWorldSpace(V(0, (357 - TRAIL_TOP(f)) / FOCAL, -1))
-			local floor = LAND.Y + 1.2
+			local floor = self.land.Y + 1.2
 			head = head:Lerp(cf.Position + ray * ((floor - cf.Y) / ray.Y), smooth(f, 287.5, 289))
 			width = 2 * (1 - 0.85 * smooth(f, 292, 295))
 			tail = tail:Lerp(head, 0.55 * smooth(f, 294, 296))
@@ -1104,8 +1733,12 @@ function Show:flightPart(f: number)
 	self:cue(f, 297, function()
 		self.trail:hide()
 	end)
+	self:cue(f, 290, function()
+		Sounds.play("land")
+	end)
 
-	if f > 292 then
+	local finale = self.plan.result ~= nil and self.plan.result.id == "aurochs"
+	if f > 292 and finale then
 		-- take the far-off model of the kingdom part of the way into the haze before it is seen
 		self.world:fadeKingdom(0.5 * smooth(f, 292, 332))
 	end
@@ -1116,14 +1749,14 @@ function Show:flightPart(f: number)
 	if f >= 290 then
 		local parts, cfs = {}, {}
 		local hop = 1.6 * math.max(0, math.sin(math.clamp((f - 290) / 7, 0, 1) * math.pi))
-		local at = LAND + V(0, hop, 0)
+		local at = self.land + V(0, hop, 0)
 		self.projectile:place(CFrame.new(at) * CFrame.Angles(0, 0.4 + 2.4 * (1 - smooth(f, 290, 300)), 0), parts, cfs)
 		Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		self.projectile:setRainbow(f * 0.03)
 		self:light(1 - 0.5 * smooth(f, 300, 326), hex("FFF2C4"), at + V(0, 0.8, 0))
 		self:splashAt(SPLASH(f), 1 - smooth(f, 295, 315))
 		fx:flash(hex("FFF8C8"), 0.2 * pulse(f, 294, 12, 3))
-		if f >= 328 then
+		if f >= 328 and finale then
 			fx:fade(smooth(f, 329.5, 338.5))
 		end
 	end
@@ -1140,7 +1773,6 @@ end
 ---------------------------------------------------------------- frames 339-754: the reveal
 function Show:revealPart(f: number)
 	local fx, reveal, world = self.fx, self.reveal, self.world
-	local rng = fx.rng
 	reveal:show(true)
 	reveal:update(f)
 	self:cue(f, 339, function()
@@ -1151,6 +1783,7 @@ function Show:revealPart(f: number)
 		self.sky:setClouds(false)
 		self.eclipse:setWarm(true)
 		self.eclipse:place(world:eclipseCFrame(), 232 * Config.MODEL_SCALE)
+		reveal:setResult(self.plan.result)
 	end)
 	self:cue(f, 489, function()
 		world:resetFade()
@@ -1194,7 +1827,15 @@ function Show:revealPart(f: number)
 		world:fadeKingdom(smooth(f, 560, 626))
 	end
 	self:tone(0.05, 0, Color3.new(1, 1, 1))
+	self:revealScreen(f, 1, 1)
+end
 
+-- Tint, flashes, rays and everything that flies across the picture. `strong` scales the
+-- colour that closes in from the edges, `lavish` (0-1) how much is thrown about.
+function Show:revealScreen(f: number, strong: number, lavish: number)
+	local fx = self.fx
+	local rng = fx.rng
+	local field = self.field ~= nil
 	------------------------------------------------ screen colour
 	local dark = 0
 	if f < 340 then
@@ -1204,7 +1845,7 @@ function Show:revealPart(f: number)
 	elseif f > 486 and f < 500 then
 		dark = if f < 489.6 then smooth(f, 486.8, 488.6) else 1 - smooth(f, 489.2, 495)
 	end
-	fx:fade(dark, hex("08070A"))
+	fx:fade(if field then 0 else dark, hex("08070A"))
 	local tint, amount, inner = hex("B43A76"), 0.82 + 0.08 * math.sin(f * 0.11), 0.3
 	local flash, strength = hex("FFB27A"), 0.36 * pulse(f, 443, 7)
 	if f >= 461 then
@@ -1239,19 +1880,19 @@ function Show:revealPart(f: number)
 		amount, inner = 0.75 - 0.3 * smooth(f, 690, 702), 0.42
 		flash, strength = hex("F2ECCC"), 0.84 * pulse(f, 680, 17)
 	end
-	fx:setVignette(tint, amount, inner)
-	fx:flash(flash, math.max(strength, 0))
+	fx:setVignette(tint, amount * strong, inner)
+	fx:flash(flash, math.max(strength, 0) * (0.5 + 0.5 * strong))
 
 	local hue = Timeline.HUE(f)
-	if f >= 473 then
+	if f >= 473 and (not field or lavish > 0.3) then
 		local base = if f < 547 then 0.42 else hue - 0.15
 		local rise = pulse(f, 473, 4000, 1)
-		fx:setRays(Color3.fromHSV(base % 1, 0.5, 1), (if f < 547 then 0.62 else 0.8) * rise, if f < 547 then 170 elseif f < 680 then 250 + 22 * math.sin(f * 0.1) else 330 + 20 * math.sin(f * 0.1), 120)
+		fx:setRays(Color3.fromHSV(base % 1, 0.5, 1), (if f < 547 then 0.62 else 0.8) * rise * (if field then 0.6 else 1), if f < 547 then 170 elseif f < 680 then 250 + 22 * math.sin(f * 0.1) else 330 + 20 * math.sin(f * 0.1), 120)
 	end
 
 	------------------------------------------------ bursts
 	local function rainPaper(n: number)
-		fx:confetti(n, function()
+		fx:confetti(math.ceil(n * lavish), function()
 			return { x = 640 + rng:NextNumber(-90, 90), y = 120 + rng:NextNumber(-30, 30), vx = rng:NextNumber(-170, 170), vy = rng:NextNumber(-160, 60), g = 420, drag = 0.5, rot = rng:NextNumber(0, 180), spin = rng:NextNumber(-420, 420), size = rng:NextNumber(6, 10), aspect = rng:NextNumber(0.6, 1), flutter = 10, life = rng:NextNumber(0.8, 1.7), out = 0.3 }
 		end)
 	end
@@ -1268,6 +1909,15 @@ function Show:revealPart(f: number)
 			fx:ring(hex(q[2]), 26, 660, 0.24, 6, 357, 0.95)
 		end)
 	end
+	-- one note per heading, each a little higher
+	for i, at in { 443, 461, 473, 547, 590, 631 } do
+		self:cue(f, at, function()
+			Sounds.play("count", 0.8 + i * 0.12)
+		end)
+	end
+	self:cue(f, 680, function()
+		Sounds.play("win")
+	end)
 	self:cue(f, 443, function()
 		dots(16, hex("F2A03C"), hex("E8B84A"))
 	end)
@@ -1314,7 +1964,7 @@ function Show:revealPart(f: number)
 		rainPaper(46)
 	end)
 	-- paper cannons from both lower corners
-	for _, at in { 680, 698, 716 } do
+	for _, at in if lavish > 0.3 then { 680, 698, 716 } else {} do
 		self:cue(f, at, function()
 			for s = -1, 1, 2 do
 				fx:confetti(16, function()
@@ -1323,18 +1973,127 @@ function Show:revealPart(f: number)
 			end
 		end)
 	end
+	if lavish < 0.5 then
+		return
+	end
 	self:during(f, 561, 742, 3.4, function()
 		fx:clover({ x = rng:NextNumber(-10, 1290), y = -50, vx = rng:NextNumber(-25, 25), vy = rng:NextNumber(150, 330), rot = rng:NextNumber(-60, 60), spin = rng:NextNumber(-55, 55), size = rng:NextNumber(34, 66), life = 5, grow = 0.01 })
 	end)
+	if lavish < 1 then
+		return
+	end
 	self:during(f, 698, 742, 3.1, function()
 		fx:gem({ x = rng:NextNumber(20, 1260), y = -50, vx = rng:NextNumber(-20, 20), vy = rng:NextNumber(150, 300), rot = rng:NextNumber(-40, 40), spin = rng:NextNumber(-90, 90), size = rng:NextNumber(38, 62), life = 5, grow = 0.01 })
 	end)
 end
 
+---------------------------------------------------------------- the reveal where the item landed
+-- Any creature but the last one: the container rocks on the lane while the counter climbs as
+-- far as this creature's odds, then it bursts open and the creature stands there.
+local FIELD_FROM = 362 -- where in the recording's count this one starts
+local HOLD = 78 -- frames the result stays up
+
+function Show:startField()
+	local r = self.plan.result
+	self.field = { t = 0, count = 26 + 34 * math.log10(r.odds), cap = math.max(FIELD_FROM + 4, Timeline.oddsFrame(r.odds)), from = self.camera.CFrame, lavish = math.clamp(math.log10(r.odds) / 4, 0.12, 0.95) }
+	self.reveal:setResult(r, self.field.cap, FIELD_FROM)
+	self.last = FIELD_FROM - 0.001
+	self.projectile:setVisible(false)
+	self.item:setVisible(true)
+	self.trail:hide()
+	self.eclipse:hide()
+	self:splashAt(0, 0)
+	self:light(0)
+	self.flightHud:show(false)
+	self:tone(0, 0, Color3.new(1, 1, 1))
+	self.beast = Beasts.new(r.id, r.variant, self.root)
+	self.beast:place(HIDDEN, 1)
+end
+
+function Show:stepField(dt: number)
+	local q = self.field
+	q.t += dt * Timeline.FPS
+	local out = q.t - q.count -- frames since the creature came out
+	local f = if out < 0 then FIELD_FROM + (q.cap - FIELD_FROM) * q.t / q.count else 680 + out
+	if out >= HOLD then
+		self:aim()
+		self.returned = true
+		return
+	end
+	if f >= 680 and self.last < 680 then
+		self.last = 679.99 -- the count stopped early; nothing of the rest is made up for
+		self.item:setVisible(false)
+	end
+	self.reveal:show(true)
+	self.reveal:update(f)
+	self:revealScreen(f, 0.55, q.lavish)
+
+	-- camera: from behind the landing into a slow turn round the container, and back a little
+	-- when the creature appears
+	local a = 0.62 - 0.5 * smooth(q.t, 0, q.count + 30)
+	local wide = if out < 0 then 0 else 1 - (1 - math.clamp(out / 9, 0, 1)) ^ 3
+	-- far enough back that the creature stands between the odds and its name
+	local size = self.beast.height
+	local far = math.max(size * 2.45, self.beast.width * 1.3) + 1.2
+	local d = 9.2 - 1.8 * smooth(q.t, 14, q.count) + (far - 7.4) * wide
+	local target = self.land + V(0, 1.1 + (far * (if self.plan.result.variant == "normal" then 0.2 else 0.17) - 1.1) * wide, 0)
+	local eye = target + V(math.sin(a) * d, 2.6 + (far * 0.1 - 2.6) * wide, math.cos(a) * d)
+	local cf = CFrame.lookAt(eye, target)
+	self.camera.CFrame = q.from:Lerp(cf, smooth(q.t, 0, 17))
+
+	local parts, cfs = {}, {}
+	if out < 0 then
+		-- it rocks harder the longer the count goes on
+		local u = q.t / q.count
+		local shake = 0.05 + 0.16 * u * u
+		local hop = 0.5 * u * math.max(0, math.sin(q.t * 0.55))
+		local at = CFrame.new(self.land + V(0, hop, 0)) * CFrame.Angles(shake * math.sin(q.t * 0.83), 0.46, shake * math.sin(q.t * 1.09))
+		self.item:placeCloseUp(at, 0.79 + q.t * 0.018, parts, cfs)
+		Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	else
+		local t = math.clamp(out / 10, 0, 1) - 1
+		local k = 1 + 2.7 * t * t * t + 1.7 * t * t
+		local hop = 1.1 * math.max(0, math.sin(math.clamp((out - 3) / 12, 0, 1) * math.pi)) + 0.25 * math.abs(math.sin(math.max(0, out - 15) * 0.19))
+		self.beast:place(CFrame.new(self.land + V(0, hop, 0)) * CFrame.Angles(0, a + math.pi - 0.42 + 0.14 * math.sin(out * 0.09), 0), math.max(0.02, k))
+	end
+	self.last = f
+end
+-- Cuts the result short once it has been readable for a moment.
+function Show:skip()
+	if self.field and self.field.t > self.field.count + 16 then
+		self.field.t = math.max(self.field.t, self.field.count + HOLD)
+	end
+end
+
 ---------------------------------------------------------------- the frame clock
 function Show:stepThrow(dt: number)
+	if self.field then
+		self:stepField(dt)
+		return
+	end
 	self.clock += dt
-	local f = Timeline.CLICK + self.clock * Timeline.FPS
+	local raw = Timeline.CLICK + self.clock * Timeline.FPS
+	local f = raw
+	local track = self.track
+	if track and raw >= track.at then
+		f = raw + track.skip
+		if self.last < LANDED - track.n then
+			self:throwPart(124.6) -- the wind-up still has to put its things away
+			self.last = LANDED - track.n - 0.001
+		end
+	end
+	if f >= 326 and (not self.plan.result or self.plan.result.id ~= "aurochs") then
+		if self.plan.result then
+			self:startField()
+			self:stepField(0)
+		elseif self.plan.failed then
+			self:aim()
+			self.returned = true
+		else
+			self.clock -= dt -- the answer has not arrived yet
+		end
+		return
+	end
 	if f >= Timeline.END then
 		self:aim()
 		self.returned = true
@@ -1348,6 +2107,10 @@ function Show:stepThrow(dt: number)
 	end
 	if f >= 108.6 and self.last < 339 then
 		self:flightPart(math.min(f, 339))
+	end
+	if track and raw >= track.at then
+		self.sky:setHaze(1)
+		self.fx:setBars(1 - smooth(raw, 113, 123))
 	end
 	if f >= 339 then
 		self:revealPart(f)
@@ -1365,63 +2128,11 @@ function Show:step(dt: number)
 	self.sky:update(self.camera.CFrame, self.camera.FieldOfView)
 end
 
----------------------------------------------------------------- entry point
-function Director.start()
-	local player = Players.LocalPlayer
-	local show = Show.new(player:WaitForChild("PlayerGui"), UserInputService.TouchEnabled)
-
-	-- fixed run: the same sweep, the same click, the same result
-	local preview = false
-	local function startPreview()
-		if show.world.ready then
-			show:aim()
-			preview = true
-		else
-			show.wantPreview = true
-		end
-	end
-
-	UserInputService.InputBegan:Connect(function(input: any, processed: boolean)
-		if input.KeyCode == Enum.KeyCode.P and not processed then
-			startPreview()
-		elseif input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
-			-- taps on Roblox's own buttons arrive with processed = true
-			if not processed or input.KeyCode == Enum.KeyCode.Space then
-				if not preview then
-					show:throw()
-				end
-			end
-		end
-	end)
-
-	RunService.RenderStepped:Connect(function(dt: number)
-		local looping = Workspace:GetAttribute(Config.PREVIEW_ATTRIBUTE) == true
-		if show.world.ready and show.mode == "aim" and not preview and (looping or show.wantPreview) then
-			show.wantPreview = false
-			startPreview()
-		end
-		show:step(math.min(dt, 0.1))
-		if preview and show.mode == "aim" then
-			if show.returned then
-				preview = false
-			elseif show.clock >= Config.PREVIEW_CLICK_AT then
-				show:throw()
-			end
-		end
-		show.returned = false
-	end)
-	task.spawn(function()
-		show.world:build()
-	end)
-	Director.show = show
-	return show
-end
-
-return Director
+return Show
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">Eclipse</string>
           <string name="Source"><![CDATA[-- The eclipse: a thin glowing ring with rays. During the flight it is kept at a fixed
@@ -1495,7 +2206,7 @@ return Eclipse
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">FlightHud</string>
           <string name="Source"><![CDATA[-- What is on screen during the flight: the luck multiplier and the area strip.
@@ -1530,13 +2241,19 @@ function FlightHud.new(playerGui: any)
 	self.panelSize, self.panelPos = self.panel.inst.Size, self.panel.inst.Position
 	return self
 end
+function FlightHud:reset()
+	self:show(false)
+	self.idx, self.since = nil, nil
+end
 function FlightHud:show(v: boolean)
 	if self.layer.gui.Enabled ~= v then
 		self.layer.gui.Enabled = v
 	end
 end
 
-function FlightHud:update(f: number)
+-- A shorter throw leaves the recorded flight early. From then on `eq` is the frame of the
+-- full flight that has come just as far, and `area` the area the item is over.
+function FlightHud:update(f: number, eq: number?, area: number?)
 	-- area
 	local idx = 1
 	for i, start in Timeline.LABELS do
@@ -1545,6 +2262,13 @@ function FlightHud:update(f: number)
 		end
 	end
 	local started = Timeline.LABELS[idx]
+	if area then
+		idx = math.max(area, self.idx or 1)
+		if idx ~= self.idx then
+			self.since = f
+		end
+		started = self.since or f - 12
+	end
 	local zone = Zones[idx]
 	local size = self.name.size
 	if self.idx ~= idx then
@@ -1561,7 +2285,7 @@ function FlightHud:update(f: number)
 	local total = w + 14 + 48
 	local x0 = 640 - total / 2
 	self.name:move(x0, 154)
-	local long = (Timeline.LABELS[idx + 1] or 290) - started
+	local long = if area then 12 else (Timeline.LABELS[idx + 1] or 290) - started
 	local grow = math.clamp((f - started) / math.min(12, long), 0, 1)
 	self.symbol:setTextSize(50 * (0.62 + 0.38 * grow))
 	self.symbol:move(x0 + w + 14 + 24, 154)
@@ -1569,8 +2293,8 @@ function FlightHud:update(f: number)
 	self.name:setTransparency(1 - a)
 
 	-- number
-	self.number:setText(string.format("%.2fX", Timeline.LUCK(f)))
-	local early = math.clamp((168 - f) / 14, 0, 1)
+	self.number:setText(string.format("%.2fX", Timeline.LUCK(eq or f)))
+	local early = math.clamp((168 - (eq or f)) / 14, 0, 1)
 	local hue = (f * 0.083) % 1
 	local cream1, cream2 = hex("FFFFF6"), hex("ECE29A")
 	if early > 0 then
@@ -1614,7 +2338,7 @@ return FlightHud
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">Fx</string>
           <string name="Source"><![CDATA[-- Screen effects: clovers, confetti, rings, ray bursts, vignette, flashes and bars. All
@@ -1644,9 +2368,9 @@ end
 function Fx.new(playerGui: any)
 	local self = setmetatable({ t = 0, rng = Random.new(4242) }, Fx)
 	-- behind the HUD
-	local under = Ui.layer(playerGui, "ThrowFxUnder", 5)
+	local under = Ui.layer(playerGui, "ThrowFxUnder", 5, true)
 	-- in front of it
-	local over = Ui.layer(playerGui, "ThrowFxOver", 20)
+	local over = Ui.layer(playerGui, "ThrowFxOver", 20, true)
 	self.under, self.over = under, over
 
 	------------------------------------------------ vignette
@@ -1999,7 +2723,1166 @@ return Fx
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">Game</string>
+          <string name="Source"><![CDATA[-- The player's side of the game: aims and throws, asks the server what came out, and moves
+-- between the throwing platform and the plaza.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
+local Workspace = game:GetService("Workspace")
+
+local S = script.Parent
+local Config = require(S.Config)
+local Rules = require(S.Rules)
+local Director = require(S.Director)
+local GameHud = require(S.GameHud)
+local Hub = require(S.Hub)
+local Sounds = require(S.Sounds)
+local hex = Color3.fromHex
+
+local Game = {}
+local WALK_SPEED, JUMP_HEIGHT = 24, 7.2
+
+function Game.start()
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	local touch = UserInputService.TouchEnabled
+	local show = Director.new(playerGui, touch)
+	local camera = Workspace.CurrentCamera
+
+	local mode = "throw" -- or "hub"
+	local state: any = nil -- the server's last word on this player
+	local useCarrot = true
+	local preview, wantPreview = false, false
+	local queued = false
+	local hub: any = nil
+	local hud: any = nil
+	local onPad: any = nil
+
+	---------------------------------------------------------------- what the aiming screen says
+	local function count(n: number): string
+		return if n < 1e6 then tostring(math.floor(n)) else Rules.short(n)
+	end
+	local function aimingStats()
+		if preview then
+			show.hud:setStats("1", tostring(Rules.FULL_STRENGTH), true)
+		else
+			local s = state or Rules.clean(nil)
+			show.hud:setStats(count(s.carrots), count(s.strength), useCarrot and s.carrots > 0)
+		end
+	end
+	local function screens()
+		if mode == "hub" then
+			hud:setMode("hub")
+		else
+			hud:setMode(if show.mode == "aim" and not preview and state then "throw" else "off")
+		end
+	end
+
+	---------------------------------------------------------------- the character waits on the plaza during throws
+	local function settleCharacter()
+		local walking = mode == "hub"
+		GuiService.TouchControlsEnabled = walking
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, walking)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.UseJumpPower = false
+			humanoid.WalkSpeed = if walking then WALK_SPEED else 0
+			humanoid.JumpHeight = if walking then JUMP_HEIGHT else 0
+			if walking then
+				camera.CameraSubject = humanoid
+			end
+		end
+	end
+	local function rootPart(): any
+		local character = player.Character
+		return character and character:FindFirstChild("HumanoidRootPart")
+	end
+	player.CharacterAdded:Connect(function(character: any)
+		character:WaitForChild("Humanoid")
+		settleCharacter()
+	end)
+
+	local function enterHub()
+		if mode == "hub" or show.mode ~= "aim" or preview or not state then
+			return
+		end
+		mode = "hub"
+		if not hub then
+			hub = Hub.new(show.root)
+		end
+		hub:refresh()
+		hub:show(true)
+		show:rest(true)
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+		settleCharacter()
+		local root = rootPart()
+		onPad = root and Hub.padAt(root.Position)
+		screens()
+		Sounds.play("click")
+	end
+	local function leaveHub()
+		if mode ~= "hub" then
+			return
+		end
+		mode = "throw"
+		hud:close()
+		hub:show(false)
+		camera.CameraType = Enum.CameraType.Scriptable
+		show:rest(false)
+		aimingStats()
+		settleCharacter()
+		screens()
+	end
+
+	---------------------------------------------------------------- talking to the server
+	local remotes = ReplicatedStorage:WaitForChild("ThrowRemotes")
+	local throwRemote, actRemote, stateRemote = remotes:WaitForChild("Throw"), remotes:WaitForChild("Act"), remotes:WaitForChild("State")
+
+	local function act(what: string)
+		task.spawn(function()
+			local ok, done, message = pcall(function()
+				return actRemote:InvokeServer(what)
+			end)
+			if ok and done then
+				Sounds.play(if what == "rebirth" then "win" else "buy")
+				if message then
+					hud:toast(message, hex("A8F06A"))
+				end
+				if what == "rebirth" then
+					hud:close()
+				end
+			elseif ok and message then
+				Sounds.play("no")
+				hud:toast(message, hex("FF9A94"))
+			end
+		end)
+	end
+	hud = GameHud.new(playerGui, touch, {
+		act = act,
+		menu = function(name: string)
+			Sounds.play("click")
+			if name == "place" then
+				if mode == "hub" then
+					leaveHub()
+				else
+					enterHub()
+				end
+			elseif hud.openName == name then
+				hud:close()
+			else
+				hud:open(name)
+			end
+		end,
+	})
+	show.hud.onPress = function(name: string)
+		if show.mode ~= "aim" or preview or not state or hud.openName then
+			return
+		end
+		Sounds.play("click")
+		if name == "details" then
+			hud:open("creatures")
+		elseif state.carrots == 0 then
+			hud:open("shop")
+		else
+			useCarrot = not useCarrot
+			aimingStats()
+			hud:toast(if useCarrot then "Carrot ready: 100x luck" else "Carrot saved for later")
+		end
+	end
+
+	local function receive(s: any)
+		if state and s.carrots > state.carrots and state.carrots == 0 then
+			useCarrot = true
+		end
+		state = s
+		hud:setState(s)
+		if show.mode == "aim" then
+			aimingStats()
+			screens()
+		end
+	end
+	stateRemote.OnClientEvent:Connect(function(s: any)
+		if state then -- anything before the greeting is answered is old news
+			receive(s)
+		end
+	end)
+
+	---------------------------------------------------------------- throwing
+	local function throw()
+		if mode ~= "throw" or preview or show.mode ~= "aim" or not state or hud.openName then
+			return
+		end
+		if not show.world.ready then
+			show:hold() -- the marker stays where it was clicked until the lane is finished
+			queued = true
+			return
+		end
+		queued = false
+		local power = Rules.snap(show:value())
+		local boost = useCarrot and state.carrots > 0
+		local plan: any = {
+			power = power,
+			grade = Rules.grade(power),
+			gain = "+" .. Rules.short(Rules.gain(state, power)) .. " POWER",
+			boost = boost,
+			after = count(state.carrots - (if boost then 1 else 0)),
+			stop = Rules.reach(state.strength, power),
+		}
+		show:throw(plan)
+		screens()
+		Sounds.play("throw")
+		task.spawn(function()
+			local ok, got = pcall(function()
+				return throwRemote:InvokeServer(power, boost)
+			end)
+			if ok and got and Rules.byId[got.id] then
+				plan.got = got
+				plan.result = Rules.result(got.id, got.variant)
+			else
+				plan.failed = true
+			end
+		end)
+		task.delay(20, function()
+			if not plan.result then
+				plan.failed = true
+			end
+		end)
+		show.current = plan
+	end
+	local function finished(plan: any)
+		aimingStats()
+		screens()
+		if not plan then
+			return
+		end
+		if plan.got then
+			if plan.got.fresh then
+				hud:toast("New creature: " .. plan.result.name, hex("FFE27A"))
+			end
+			if plan.got.carrot then
+				hud:toast("You earned a lucky carrot!", hex("FFB46E"))
+			end
+			if state.throws == 1 then
+				hud:toast("Creatures earn cash. Spend it in the SHOP!", hex("A8F06A"))
+			end
+		else
+			hud:toast("No answer from the server. Try again.", hex("FF9A94"))
+		end
+	end
+
+	---------------------------------------------------------------- the fixed run of the reference
+	local function startPreview()
+		if not show.world.ready then
+			wantPreview = true
+		elseif mode == "throw" and show.mode == "aim" and not queued then
+			hud:close()
+			show:aim()
+			preview = true
+			aimingStats()
+			screens()
+		end
+	end
+
+	UserInputService.InputBegan:Connect(function(input: any, processed: boolean)
+		local key = input.KeyCode
+		if key == Enum.KeyCode.P and not processed and RunService:IsStudio() then
+			startPreview()
+		elseif input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.Space or key == Enum.KeyCode.ButtonA then
+			-- presses on buttons and in the chat arrive with processed = true
+			if processed then
+				return
+			end
+			if show.mode == "aim" then
+				throw()
+			else
+				show:skip()
+			end
+		end
+	end)
+
+	---------------------------------------------------------------- every frame
+	local sinceHub = 0
+	RunService.RenderStepped:Connect(function(dt: number)
+		hud:step(dt)
+		if mode == "hub" then
+			show.sky:update(camera.CFrame, camera.FieldOfView)
+			hub:step(math.min(dt, 0.1))
+			sinceHub += dt
+			if sinceHub > 0.15 then
+				sinceHub = 0
+				hub:refresh()
+				local root = rootPart()
+				local pad = root and Hub.padAt(root.Position)
+				if pad ~= onPad then
+					onPad = pad
+					if pad and pad.id == "throw" then
+						leaveHub()
+					elseif pad then
+						hud:open(pad.id)
+						Sounds.play("click")
+					else
+						hud:close()
+					end
+				end
+			end
+			return
+		end
+		-- a character that spawns takes the camera with it
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
+		local looping = Workspace:GetAttribute(Config.PREVIEW_ATTRIBUTE) == true
+		if show.world.ready and show.mode == "aim" and not preview and (looping or wantPreview) then
+			wantPreview = false
+			startPreview()
+		end
+		if queued and show.world.ready then
+			throw()
+		end
+		show:step(math.min(dt, 0.1))
+		if preview and show.mode == "aim" then
+			if show.returned then
+				preview = false
+				finished(nil)
+			elseif show.clock >= Config.PREVIEW_CLICK_AT then
+				show:throw(table.clone(Director.REFERENCE))
+			end
+		elseif show.returned then
+			finished(show.current)
+		end
+		show.returned = false
+	end)
+
+	settleCharacter()
+	aimingStats()
+	screens()
+	task.spawn(function()
+		show.world:build()
+	end)
+	Game.show, Game.hud = show, hud
+
+	-- the greeting: comes back once the save has been loaded
+	local first, away = actRemote:InvokeServer("hello")
+	if first then
+		receive(first)
+		if away then
+			hud:toast("While you were away: +" .. Rules.money(away), hex("A8F06A"))
+		end
+		if first.throws == 0 then
+			hud:toast("Tap when the marker is near the top!", hex("FFE27A"))
+		end
+		if not first.saving then
+			hud:toast("Progress is not being saved in this session", hex("FF9A94"))
+		end
+	end
+end
+
+return Game
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">GameHud</string>
+          <string name="Source"><![CDATA[-- Everything on screen that belongs to the game around the throw: cash, the menu buttons,
+-- the shop, creature and rebirth windows, and short messages.
+local Workspace = game:GetService("Workspace")
+local Ui = require(script.Parent.Ui)
+local Icons = require(script.Parent.Icons)
+local Rules = require(script.Parent.Rules)
+local Beasts = require(script.Parent.Beasts)
+local hex = Color3.fromHex
+local INK = Ui.INK
+
+local Hud = {}
+Hud.__index = Hud
+
+local GREEN = { "A8F06A", "5CCB3C", "3A9A26" }
+local BLUE = { "78CBF6", "4796E8", "2558B4" }
+local GREY = { "B4BCC8", "8A93A4", "5C6474" }
+local RED = { "FF8A84", "E8404C", "A82438" }
+local PURPLE = { "D277E2", "9440DC", "5E22A8" }
+local GOLD = { "FFE27A", "F0A428", "B4700C" }
+
+local function seq(a: string, b: string): any
+	return ColorSequence.new(hex(a), hex(b))
+end
+
+-- Raised button like DETAILS on the plaque: dark edge, darker foot, lit face.
+local function chunky(L: any, parent: any, x: number, y: number, w: number, h: number, pal: any, z: number, name: string, on: any): any
+	local r = math.min(18, h * 0.28)
+	local b: any = { x = x, y = y, w = w, h = h }
+	L:frame(parent, { name = "Edge", x = x, y = y, w = w, h = h, r = r + 3, color = INK, z = z })
+	b.foot = L:frame(parent, { name = "Foot", x = x + 4, y = y + 4, w = w - 8, h = h - 8, r = r, color = hex(pal[3]), z = z + 1 })
+	b.face = L:frame(parent, { name = "Face", x = x + 4, y = y + 4, w = w - 8, h = h - 13, r = r, gradient = { hex(pal[1]), hex(pal[2]) }, z = z + 2 })
+	b.hit = L:button(parent, { name = name, x = x, y = y, w = w, h = h, z = z + 9, on = on })
+	function b:paint(p: any)
+		self.foot.inst.BackgroundColor3 = hex(p[3])
+		self.face.gradient.Color = seq(p[1], p[2])
+	end
+	return b
+end
+
+function Hud.new(playerGui: any, touch: boolean, on: any)
+	local self = setmetatable({ on = on, touch = touch, cash = 0, rate = 0, windows = {}, toasts = {} }, Hud)
+	local L = Ui.layer(playerGui, "ThrowGame", 11)
+	self.layer = L
+
+	------------------------------------------------------------ cash, above the other counters
+	local bl = L:group(0, 1, 1)
+	local coin = L:frame(bl, { name = "Coin", x = 72, y = 505, w = 35, h = 35, clear = true })
+	Icons.coin(coin.inst, 1)
+	self.strengthSize = 79 / Ui.unitWidth("11433")
+	self.cashText = L:text(bl, { name = "Cash", text = "$0", size = self.strengthSize, cx = 125, cy = 523, align = "left", w = 400, stroke = 4, gradient = { hex("C8F46C"), hex("5CCB3C") } })
+	self.rateText = L:text(bl, { name = "Rate", text = "", size = self.strengthSize * 0.7, cx = 200, cy = 524, align = "left", w = 300, stroke = 3, gradient = { hex("FFFFFF"), hex("D4E4C8") } })
+
+	------------------------------------------------------------ menu
+	local mr = L:group(1, 0.5, 2)
+	self.side = mr
+	self.menu = {}
+	for i, q in { { "shop", "SHOP", "basket", BLUE }, { "creatures", "CREATURES", "paw", GREEN }, { "rebirth", "REBIRTH", "rebirth", PURPLE }, { "place", "PLAZA", "flag", GOLD } } do
+		local x, y = 1160, 262 + (i - 1) * 94
+		local b: any = chunky(L, mr, x, y, 84, 80, q[4], 1, "Open_" .. q[1], function()
+			on.menu(q[1])
+		end)
+		local art = L:frame(mr, { name = "Art", x = x + 18, y = y + 6, w = 48, h = 48, clear = true, z = 5 })
+		Icons[q[3]](art.inst, 1)
+		b.label = L:title(mr, { name = "Menu" .. q[1], text = q[2], size = math.min(21, 78 / Ui.unitWidth(q[2])), w = 120, cx = x + 42, cy = y + 60, stroke = 3, drop = 1, z = 7 })
+		b.art = art
+		self.menu[q[1]] = b
+	end
+	-- the last button changes sides with the player
+	local back = L:frame(mr, { name = "ArtThrow", x = 1178, y = 262 + 3 * 94 + 6, w = 48, h = 48, clear = true, z = 5 })
+	Icons.throw(back.inst, 1)
+	back:show(false)
+	self.artThrow = back
+	-- red dot: something in the shop is affordable
+	self.dot = L:frame(mr, { name = "Dot", cx = 1240, cy = 268, w = 24, h = 24, r = 12, color = hex("F03C3C"), stroke = 3.5, z = 12 })
+	self.dot:show(false)
+
+	------------------------------------------------------------ windows
+	local P = Ui.layer(playerGui, "ThrowWindows", 20)
+	self.panels = P
+	P.gui.Enabled = false
+	local mid = P:group(0.5, 0.5, 1)
+	self.mid = mid
+	self:buildShop(P, mid)
+	self:buildCreatures(P, mid)
+	self:buildRebirth(P, mid)
+
+	------------------------------------------------------------ messages
+	local T = Ui.layer(playerGui, "ThrowToasts", 21)
+	local top = T:group(0.5, 0, 1)
+	self.toastEdge = T:frame(top, { name = "ToastEdge", cx = 640, cy = 74, w = 300, h = 50, r = 25, color = INK, z = 1 })
+	self.toastFace = T:frame(top, { name = "ToastFace", cx = 640, cy = 74, w = 292, h = 42, r = 21, gradient = { hex("363A50"), hex("26283C") }, z = 2 })
+	self.toastText = T:text(top, { name = "Toast", text = "", size = 27, w = 900, cx = 640, cy = 74, stroke = 3, z = 3 })
+	self.toastLayer = T
+	T.gui.Enabled = false
+	self:setMode("throw")
+	return self
+end
+
+---------------------------------------------------------------- windows
+function Hud:window(name: string, title: string, w: number, h: number, pal: any): any
+	local L, x, y = self.panels, 640 - w / 2, 357 - h / 2
+	local root = L:frame(self.mid, { name = "Window_" .. name, x = 0, y = 0, w = 1, h = 1, clear = true })
+	L:frame(root, { name = "Edge", x = x - 7, y = y - 7, w = w + 14, h = h + 18, r = 31, color = INK, z = 1 })
+	L:frame(root, { name = "Rim", x = x, y = y, w = w, h = h, r = 25, z = 2, gradientRotation = 20, gradient = { hex("FFE27A"), hex("FFD25A"), hex("FF9A32") } })
+	L:frame(root, { name = "Face", x = x + 5, y = y + 5, w = w - 10, h = h - 10, r = 21, z = 3, gradientRotation = 72, gradient = { hex(pal[1]), hex(pal[2]) } })
+	local body = L:frame(root, { name = "Body", x = x + 16, y = y + 74, w = w - 32, h = h - 92, r = 16, color = hex("26283C"), stroke = 4, z = 4 })
+	L:title(root, { name = "Title", text = title, size = 52, w = 500, cx = 640, cy = y + 41, stroke = 5, drop = 2, z = 6 })
+	-- the whole window swallows clicks, so nothing behind it reacts
+	L:button(root, { name = "Shield", x = x - 7, y = y - 7, w = w + 14, h = h + 18, z = 5, on = function() end })
+	chunky(L, root, x + w - 66, y + 12, 54, 52, RED, 8, "Close_" .. name, function()
+		self:close()
+	end)
+	L:title(root, { name = "Close", text = "X", size = 38, w = 60, cx = x + w - 39, cy = y + 36, stroke = 3.5, drop = 1, z = 12 })
+	root:show(false)
+	self.windows[name] = root
+	return { root = root, body = body, x = x + 16, y = y + 74, w = w - 32, h = h - 92 }
+end
+function Hud:open(name: string)
+	if self.openName == name then
+		return
+	end
+	if self.openName then
+		self.windows[self.openName]:show(false)
+	end
+	self.openName = name
+	self.windows[name]:show(true)
+	self.panels.gui.Enabled = true
+	self:refresh()
+end
+function Hud:close()
+	if self.openName then
+		self.windows[self.openName]:show(false)
+		self.openName = nil
+		self.panels.gui.Enabled = false
+	end
+end
+
+function Hud:buildShop(L: any, _: any)
+	local win = self:window("shop", "SHOP", 850, 474, BLUE)
+	self.cards = {}
+	local w, gap = 190, 13
+	local x0 = 640 - (w * 4 + gap * 3) / 2
+	for i, q in { { "arm", "STRONG ARM", "arm" }, { "luck", "LUCKY CHARM", "clover" }, { "pens", "MORE PENS", "pen" }, { "carrot", "LUCKY CARROT", "carrot" } } do
+		local x, y = x0 + (i - 1) * (w + gap), win.y + 14
+		L:frame(win.root, { name = "CardEdge", x = x, y = y, w = w, h = 354, r = 20, color = INK, z = 6 })
+		L:frame(win.root, { name = "Card", x = x + 4, y = y + 4, w = w - 8, h = 346, r = 17, z = 7, gradient = { hex("5C6694"), hex("3C4266") } })
+		local size = if q[3] == "carrot" then { 113, 84 } elseif q[3] == "arm" then { 86, 95 } elseif q[3] == "clover" then { 124, 124 } else { 100, 100 }
+		local art = L:frame(win.root, { name = "Art", cx = x + w / 2, cy = y + 72, w = size[1], h = size[2], clear = true, z = 8 })
+		Icons[q[3]](art.inst, 1)
+		local card: any = {}
+		L:title(win.root, { name = "CardName", text = q[2], size = math.min(29, 168 / Ui.unitWidth(q[2])), w = 220, cx = x + w / 2, cy = y + 150, stroke = 3.6, drop = 1, z = 9 })
+		card.level = L:text(win.root, { name = "CardLevel", text = "", size = 24, w = 200, cx = x + w / 2, cy = y + 184, stroke = 3, z = 9, color = hex("FFE27A") })
+		card.a = L:text(win.root, { name = "CardNow", text = "", size = 23, w = 200, cx = x + w / 2, cy = y + 220, stroke = 3, z = 9 })
+		card.b = L:text(win.root, { name = "CardNext", text = "", size = 23, w = 200, cx = x + w / 2, cy = y + 247, stroke = 3, z = 9, color = hex("A8F06A") })
+		card.button = chunky(L, win.root, x + 14, y + 278, w - 28, 62, GREEN, 9, "Buy_" .. q[1], function()
+			self.on.act(q[1])
+		end)
+		card.price = L:title(win.root, { name = "Buy" .. q[1], text = "", size = 31, w = 200, cx = x + w / 2, cy = y + 306, stroke = 3.6, drop = 1, z = 13 })
+		self.cards[q[1]] = card
+	end
+end
+
+local COLS = 6
+function Hud:buildCreatures(L: any, _: any)
+	local win = self:window("creatures", "CREATURES", 1000, 590, GREEN)
+	self.cells = {}
+	self.creatureWin = win
+	local w, h, gap = 152, 133, 7
+	local x0 = 640 - (w * COLS + gap * (COLS - 1)) / 2
+	for i, c in Rules.CREATURES do
+		local x, y = x0 + ((i - 1) % COLS) * (w + gap), win.y + 9 + math.floor((i - 1) / COLS) * (h + gap)
+		local tone = Rules.RARITY[c.rarity]
+		L:frame(win.root, { name = "CellEdge", x = x, y = y, w = w, h = h, r = 15, color = INK, z = 6 })
+		local cell: any = { creature = c }
+		cell.face = L:frame(win.root, { name = "Cell", x = x + 3.5, y = y + 3.5, w = w - 7, h = h - 7, r = 12, z = 7, gradient = { hex(tone[1]):Lerp(hex(tone[2]), 0.35), hex(tone[2]):Lerp(Color3.new(0, 0, 0), 0.3) } })
+		cell.view = { x = x + 14, y = y + 4, w = w - 28, h = 84 }
+		cell.unknown = L:title(win.root, { name = "Unknown", text = "?", size = 76, w = 100, cx = x + w / 2, cy = y + 48, stroke = 5, drop = 2, z = 9 })
+		cell.name = L:text(win.root, { name = "CellName", text = "???", size = 18, w = 200, cx = x + w / 2, cy = y + 95, stroke = 2.6, z = 9 })
+		cell.odds = L:text(win.root, { name = "CellOdds", text = "1 in " .. Rules.short(c.odds), size = 21, w = 200, cx = x + w / 2, cy = y + 115, stroke = 2.8, z = 9, color = hex("FFF0A0") })
+		cell.count = L:text(win.root, { name = "CellCount", text = "", size = 23, w = 90, cx = x + w - 12, cy = y + 19, align = "right", stroke = 3, z = 10 })
+		self.cells[i] = cell
+	end
+	local y = win.y + 9 + 3 * (h + gap) + 4
+	self.luckLine = L:text(win.root, { name = "LuckLine", text = "", size = 27, w = 600, cx = x0 + 4, cy = y + 29, align = "left", stroke = 3.4, z = 9 })
+	self.sell = chunky(L, win.root, x0 + COLS * (w + gap) - gap - 300, y, 300, 58, GREY, 8, "SellSpares", function()
+		self.on.act("sell")
+	end)
+	self.sellText = L:title(win.root, { name = "Sell", text = "", size = 27, w = 320, cx = x0 + COLS * (w + gap) - gap - 150, cy = y + 26, stroke = 3.4, drop = 1, z = 12 })
+end
+-- A creature found for the first time gets its picture.
+function Hud:picture(cell: any)
+	local v = cell.view
+	local item = self.panels:viewport(self.creatureWin.root, { name = "Picture", x = v.x, y = v.y, w = v.w, h = v.h, z = 8 })
+	local beast = Beasts.new(cell.creature.id, "normal", item.inst)
+	beast:place(CFrame.Angles(0, math.rad(148), 0), 1)
+	-- every corner of every part as the camera sees it, then just far enough back for all of them
+	local tilt = CFrame.Angles(math.rad(-11), 0, 0)
+	local corners = {}
+	local lo, hi = Vector2.new(1e9, 1e9), Vector2.new(-1e9, -1e9)
+	for _, p in beast.list do
+		local half = p.Size / 2
+		for i = 0, 7 do
+			local at = tilt:PointToObjectSpace(p.CFrame * Vector3.new(if i % 2 == 0 then half.X else -half.X, if i % 4 < 2 then half.Y else -half.Y, if i < 4 then half.Z else -half.Z))
+			table.insert(corners, at)
+			lo = Vector2.new(math.min(lo.X, at.X), math.min(lo.Y, at.Y))
+			hi = Vector2.new(math.max(hi.X, at.X), math.max(hi.Y, at.Y))
+		end
+	end
+	local mid = (lo + hi) / 2
+	local slope = math.tan(math.rad(12))
+	local reach = 0
+	for _, at in corners do
+		reach = math.max(reach, at.Z + math.abs(at.Y - mid.Y) / slope, at.Z + math.abs(at.X - mid.X) / (slope * v.w / v.h))
+	end
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 24
+	cam.CFrame = tilt * CFrame.new(mid.X, mid.Y, reach * 1.03)
+	cam.Parent = item.inst
+	item.inst.CurrentCamera = cam
+	cell.picture = item
+end
+
+function Hud:buildRebirth(L: any, _: any)
+	local win = self:window("rebirth", "REBIRTH", 640, 440, PURPLE)
+	local art = L:frame(win.root, { name = "Art", x = win.x + 26, y = win.y + 24, w = 130, h = 130, clear = true, z = 6 })
+	Icons.rebirth(art.inst, 1)
+	self.rebirth = {}
+	for i, q in { { "level", 34, "FFE27A" }, { "income", 30, "A8F06A" }, { "luck", 30, "8CE8FF" } } do
+		self.rebirth[q[1]] = L:text(win.root, { name = "Rebirth" .. q[1], text = "", size = q[2], w = 420, cx = win.x + 186, cy = win.y + 44 + (i - 1) * 45, align = "left", stroke = 3.4, z = 7, color = hex(q[3]) })
+	end
+	L:text(win.root, { name = "RebirthLoses", text = "Starts over: cash, strength, strong arm, lucky charm", size = 23, w = 600, cx = 640, cy = win.y + 184, stroke = 3, z = 7, color = hex("FF9A94") })
+	L:text(win.root, { name = "RebirthKeeps", text = "You keep: creatures, pens, carrots", size = 23, w = 600, cx = 640, cy = win.y + 214, stroke = 3, z = 7 })
+	self.rebirth.button = chunky(L, win.root, 640 - 160, win.y + 250, 320, 78, GREEN, 8, "DoRebirth", function()
+		self.on.act("rebirth")
+	end)
+	self.rebirth.price = L:title(win.root, { name = "RebirthPrice", text = "", size = 42, w = 340, cx = 640, cy = win.y + 285, stroke = 4.4, drop = 2, z = 13 })
+end
+
+---------------------------------------------------------------- contents
+function Hud:setState(s: any)
+	self.state = s
+	self.cash, self.rate = s.cash, s.rate
+	self:refresh()
+end
+local function multiple(n: number): string
+	return "x" .. (if n < 100 then string.format("%.4g", math.floor(n * 100 + 0.5) / 100) else Rules.short(n))
+end
+function Hud:refresh()
+	local s = self.state
+	if not s then
+		return
+	end
+	self.shown = nil
+	self.rateText:setText(if s.rate > 0 then "+" .. Rules.money(s.rate) .. "/s" else "")
+	local open = self.openName
+	if open == "shop" then
+		for what, card in self.cards do
+			if what == "carrot" then
+				card.level:setText("You have " .. s.carrots)
+				card.a:setText("100x luck")
+				card.b:setText("for one throw")
+			else
+				card.level:setText("Level " .. s[what])
+				local up = table.clone(s)
+				up[what] += 1
+				local top = Rules.maxed(s, what)
+				if what == "arm" then
+					card.a:setText("+" .. Rules.short(Rules.gain(s, 20)) .. " power")
+					card.b:setText(if top then "" else "next: +" .. Rules.short(Rules.gain(up, 20)))
+				elseif what == "luck" then
+					card.a:setText(multiple(Rules.charm(s.luck)) .. " luck")
+					card.b:setText(if top then "" else "next: " .. multiple(Rules.charm(up.luck)))
+				else
+					card.a:setText(Rules.pens(s) .. " pens")
+					card.b:setText(if top then "" else "next: " .. Rules.pens(up))
+				end
+			end
+		end
+	elseif open == "creatures" then
+		for _, cell in self.cells do
+			local c = cell.creature
+			if s.found[c.id] and not cell.picture then
+				self:picture(cell)
+				cell.unknown:show(false)
+				cell.name:setText(c.name)
+				cell.name:setTextSize(math.min(18, 138 / Ui.unitWidth(c.name)))
+			end
+			local n = 0
+			for _, v in Rules.VARIANTS do
+				n += s.counts[Rules.key(c.id, v.id)] or 0
+			end
+			cell.count:setText(if n > 0 then "x" .. Rules.short(n) else "")
+		end
+		self.luckLine:setText("Your luck: " .. multiple(Rules.luck(s, 20, false)) .. "   with a carrot: " .. multiple(Rules.luck(s, 20, true)))
+		local _, n, cash = Rules.spares(s)
+		self.sellText:setText(if n > 0 then "SELL " .. Rules.short(n) .. " SPARE" .. (if n == 1 then "" else "S") .. "  " .. Rules.money(cash) else "NO SPARES")
+		self.sellText:setSize(math.min(27, 280 / Ui.unitWidth(self.sellText.face.inst.Text)))
+		self.sell:paint(if n > 0 then GREEN else GREY)
+	elseif open == "rebirth" then
+		local r = self.rebirth
+		r.level:setText("Rebirths: " .. s.rebirths)
+		r.income:setText("Income " .. multiple(Rules.rebirthIncome(s.rebirths)) .. "  >  " .. multiple(Rules.rebirthIncome(s.rebirths + 1)))
+		r.luck:setText("Luck " .. multiple(Rules.rebirthLuck(s.rebirths)) .. "  >  " .. multiple(Rules.rebirthLuck(s.rebirths + 1)))
+	end
+	self:prices()
+end
+-- Prices and what is affordable; also runs while cash ticks up.
+function Hud:prices()
+	local s = self.state
+	local any = false
+	for what, card in self.cards do
+		local top = Rules.maxed(s, what)
+		local price = if top then 0 else Rules.price(s, what)
+		local can = not top and self.cash >= price
+		any = any or can
+		if self.openName == "shop" and (card.can ~= can or card.cost ~= price) then
+			card.can, card.cost = can, price
+			card.price:setText(if top then "MAX" else Rules.money(price))
+			card.button:paint(if can then GREEN else GREY)
+		end
+	end
+	self.dot:show(any)
+	if self.openName == "rebirth" then
+		local r = self.rebirth
+		local top = s.rebirths >= Rules.REBIRTH_MAX
+		local price = Rules.rebirthPrice(s)
+		r.price:setText(if top then "MAX" else Rules.money(price))
+		r.button:paint(if not top and self.cash >= price then GREEN else GREY)
+	end
+end
+
+---------------------------------------------------------------- where the player is
+-- "throw": aiming; "hub": on the plaza; "off": nothing, as while a throw is playing
+function Hud:setMode(mode: string)
+	if self.mode == mode then
+		return
+	end
+	self.mode = mode
+	self.layer.gui.Enabled = mode ~= "off"
+	if mode == "off" then
+		self:close()
+		return
+	end
+	local hub = mode == "hub"
+	self.side:shift(if hub and self.touch then -130 else 0) -- clear of the jump button
+	self.menu.place.label:setText(if hub then "THROW" else "PLAZA")
+	self.menu.place.art:show(not hub)
+	self.artThrow:show(hub)
+end
+function Hud:toast(text: string, color: Color3?)
+	table.insert(self.toasts, { text = text, color = color or Color3.fromRGB(242, 243, 245) })
+end
+
+function Hud:step(dt: number)
+	-- cash runs on between messages from the server
+	if self.state then
+		self.cash += self.rate * dt
+		local text = Rules.money(self.cash)
+		if text ~= self.shown and self.mode ~= "off" then
+			self.shown = text
+			self.cashText:setText(text)
+			self.rateText:move(125 + Ui.unitWidth(text) * self.strengthSize + 13, 524 - self.strengthSize * 0.35)
+			self:prices()
+		end
+	end
+	-- one message at a time, never over a throw
+	local t = self.toast1
+	if t then
+		t.age += dt
+		local a = math.min(1, t.age / 0.16, (t.life - t.age) / 0.2)
+		if t.age >= t.life then
+			self.toast1 = nil
+			self.toastLayer.gui.Enabled = false
+		else
+			local k = 0.7 + 0.3 * a
+			local y = if self.openName then 27 else 74 -- clear of an open window's title
+			self.toastEdge:move(640, y)
+			self.toastFace:move(640, y)
+			self.toastText:move(640, y)
+			self.toastEdge:resize((t.w + 8) * k, 50 * k)
+			self.toastFace:resize(t.w * k, 42 * k)
+			self.toastText:setTextSize(27 * k)
+		end
+	elseif #self.toasts > 0 and self.mode ~= "off" then
+		local q = table.remove(self.toasts, 1)
+		self.toastText:setText(q.text)
+		self.toastText.inst.TextColor3 = q.color
+		self.toast1 = { age = 0, life = 1.6 + #q.text * 0.035, w = Ui.unitWidth(q.text) * 27 + 46 }
+		self.toastLayer.gui.Enabled = true
+	end
+	if self.toast1 then
+		self.toastLayer.gui.Enabled = self.mode ~= "off"
+	end
+end
+
+return Hud
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">Hub</string>
+          <string name="Source"><![CDATA[-- The plaza players walk around on, as each client sees it: ground, walls, pads, and a plot
+-- for every player with their best creatures standing in the pens.
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local Kit = require(script.Parent.Kit)
+local Stage = require(script.Parent.Stage)
+local Props = require(script.Parent.Props)
+local Layout = require(script.Parent.HubLayout)
+local Rules = require(script.Parent.Rules)
+local Beasts = require(script.Parent.Beasts)
+local hex = Color3.fromHex
+local V = Vector3.new
+local NEON = Enum.Material.Neon
+local side, top = Kit.side, Kit.top
+
+local Hub = {}
+Hub.__index = Hub
+
+-- Lettering that always faces the camera.
+local signs = {}
+local function sign(parent: any, at: Vector3, w: number, h: number, lines: any, reach: number?): any
+	local anchor = Kit.block(parent, CFrame.new(at), V(0.2, 0.2, 0.2), Color3.new(), nil, 1)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Sign"
+	gui.Size = UDim2.fromScale(w, h)
+	gui.LightInfluence = 0
+	gui.MaxDistance = reach or 260
+	gui.Adornee = anchor
+	local out, strokes = {}, {}
+	local y = 0
+	for i, q in lines do
+		local t = Instance.new("TextLabel")
+		t.Name = "Line" .. i
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, q.h)
+		t.Position = UDim2.fromScale(0, y)
+		t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true
+		t.Text = q.text
+		t.TextColor3 = q.color
+		local s = Instance.new("UIStroke")
+		s.Color = hex("17131C")
+		s.Parent = t
+		t.Parent = gui
+		out[i] = t
+		strokes[i] = { s = s, h = h * q.h }
+		y += q.h
+	end
+	gui.Parent = anchor
+	table.insert(signs, { at = at, gui = gui, strokes = strokes })
+	return out
+end
+
+function Hub.new(parent: any): any
+	local root = Kit.folder("Plaza", nil)
+	local self = setmetatable({ parent = parent, root = root, plots = {}, clock = 0, rings = {} }, Hub)
+	local O = CFrame.new(Layout.ORIGIN)
+	local S = Stage.new(Kit.folder("Ground", root), O, 1)
+	local X, Z = Layout.HALF_X, Layout.HALF_Z
+
+	------------------------------------------------------------ ground
+	local g1, g2 = top(hex("74DC23")), top(hex("8FE32B"))
+	S:box(-X - 14, -2, -Z - 14, X + 14, 0, Z + 14, g1)
+	local n = 0
+	for i = 0, math.ceil(X * 2 / 8) - 1 do
+		for k = 0, math.ceil(Z * 2 / 8) - 1 do
+			if (i + k) % 2 == 0 then
+				S:box(-X + i * 8, 0, -Z + k * 8, math.min(X, -X + i * 8 + 8), 0.05, math.min(Z, -Z + k * 8 + 8), g2)
+				n += 1
+			end
+		end
+	end
+	-- studded path in the platform's yellow and orange
+	local y1, o1 = top(hex("E0B816")), top(hex("E07E1C"))
+	for k = 0, 17 do
+		for i = 0, 2 do
+			local c = if (i + k) % 2 == 0 then y1 else o1
+			local x, z = -12 + i * 8, -66 + k * 8
+			S:box(x, 0.05, z, x + 8, 0.14, z + 8, c)
+			for q = 0, 3 do
+				S:box(x + 1 + (q % 2) * 4, 0.14, z + 1 + math.floor(q / 2) * 4, x + 3 + (q % 2) * 4, 0.4, z + 3 + math.floor(q / 2) * 4, c:Lerp(Color3.new(1, 1, 1), 0.12))
+			end
+		end
+	end
+	for s = -1, 1, 2 do
+		S:box(s * 12, 0, -66, s * 12.7, 0.3, 78, hex("F4F8EA"))
+	end
+
+	------------------------------------------------------------ walls: check of browns under a grass lip
+	local b1, b2 = side(hex("653A24")), side(hex("7A4928"))
+	local l1, l2 = side(hex("33C70A")), side(hex("49D90E"))
+	local function wall(len: number, at: (number, number, number, number, Color3) -> ())
+		for i = 0, math.ceil(len / 8) - 1 do
+			local a, b = i * 8, math.min(len, i * 8 + 8)
+			for k = 0, 2 do
+				at(a, b, k * 8, k * 8 + 8, if (i + k) % 2 == 0 then b1 else b2)
+			end
+			-- the lip hangs down unevenly
+			at(a, b, 22 - (i * 5 % 3) * 2, 28, if i % 2 == 0 then l1 else l2)
+		end
+	end
+	for s = -1, 1, 2 do
+		wall(Z * 2, function(a, b, y0, y3, c)
+			local d = if y3 == 28 then 0.7 else 0
+			S:box(s * (X - d), y0, -Z + a, s * (X + 12), y3, -Z + b, c)
+		end)
+		wall(X * 2, function(a, b, y0, y3, c)
+			local d = if y3 == 28 then 0.7 else 0
+			S:box(-X + a, y0, s * (Z - d), -X + b, y3, s * (Z + 12), c)
+		end)
+	end
+	local far = Kit.folder("Trees", root)
+	local function at(x: number, y: number, z: number): Vector3
+		return Layout.ORIGIN + V(x, y, z)
+	end
+	for i, q in { { -70, -94 }, { -34, -96 }, { 30, -95 }, { 66, -94 }, { -97, -50 }, { -98, 0 }, { -96, 46 }, { 97, -40 }, { 98, 12 }, { 96, 60 }, { -50, 95 }, { 0, 96 }, { 52, 95 } } do
+		if i % 2 == 0 then
+			Props.bushTree(far, at(q[1], 28, q[2]), 1, hex(if i % 4 == 0 then "7CDC1E" else "9ED82A"))
+		else
+			Props.oak(far, at(q[1], 28, q[2]), 1.05, hex(if i % 3 == 0 then "3DBE1E" else "8FDB1E"), hex("A34D33"))
+		end
+	end
+	for _, q in { { -31, -74 }, { 31, -74 }, { -82, 80 }, { 82, 80 }, { -82, -78 }, { 82, -78 } } do
+		Props.oak(far, at(q[1], 0, q[2]), 0.8, hex("35B41E"))
+	end
+	Props.rock(far, at(-26, 0, -40), 0.7, hex("8AA6CF"))
+	Props.stump(far, at(27, 0, -34), 0.7)
+
+	------------------------------------------------------------ the gate to the throwing platform
+	local T = S:sub(Kit.folder("Gate", root))
+	local cream, violet, gold = side(hex("F2EAD2")), side(hex("4A34C8")), side(hex("F4C430"))
+	for s = -1, 1, 2 do
+		T:box(s * 13, 0, -80, s * 21, 26, -72, cream)
+		for k = 0, 3 do
+			T:box(s * 12.8, 4 + k * 6, -80.2, s * 21.2, 5 + k * 6, -71.8, side(hex("D6C89C")))
+		end
+		T:box(s * 12.4, 26, -80.6, s * 21.6, 28.4, -71.4, gold)
+		T:cone(V(s * 17, 28.4, -76), 6.4, 13, 8, function(i) return if i % 2 == 0 then violet else side(hex("5C46DC")) end)
+		T:box(s * 14.6, 8, -71.9, s * 19.4, 19, -71.6, violet)
+		T:tri(V(s * 14.6, 8, -71.75), V(s * 19.4, 8, -71.75), V(s * 17, 5, -71.75), 0.3, violet)
+		T:disc(CFrame.new(s * 17, 14, -71.5) * CFrame.Angles(0, math.pi / 2, 0), 0.3, 3, gold)
+	end
+	T:box(-13, 19, -79, 13, 25, -73, cream)
+	T:box(-13.4, 25, -79.4, 13.4, 26.6, -72.6, gold)
+	-- bright way out
+	T:box(-13, 0, -78, 13, 19, -77, hex("FFF6C8"), NEON)
+	for i = 0, 4 do
+		T:box(-13 + i * 0.01, 0.1, -77 + i * 1.4, 13, 0.2 + i * 0.01, -75.6 + i * 1.4, hex("FFE27A"), NEON, 0.3 + i * 0.14)
+	end
+	sign(T.parent, at(0, 22.2, -72.3), 24, 6.4, { { text = "THROW!", h = 1, color = hex("FFE27A") } })
+
+	------------------------------------------------------------ pads
+	local P = S:sub(Kit.folder("Pads", root))
+	for _, pad in Layout.PADS do
+		local c = hex(pad.color)
+		P:disc(CFrame.new(pad.at + V(0, 0.28, 0)) * CFrame.Angles(0, 0, math.pi / 2), 0.36, pad.r * 2 + 1.6, hex("17131C"))
+		P:disc(CFrame.new(pad.at + V(0, 0.36, 0)) * CFrame.Angles(0, 0, math.pi / 2), 0.36, pad.r * 2 + 0.6, side(Color3.new(1, 1, 1)))
+		P:disc(CFrame.new(pad.at + V(0, 0.44, 0)) * CFrame.Angles(0, 0, math.pi / 2), 0.36, pad.r * 2 - 1, c, NEON)
+		local ring = P:disc(CFrame.new(pad.at + V(0, 1, 0)) * CFrame.Angles(0, 0, math.pi / 2), 0.1, pad.r * 2, c, NEON)
+		ring.Transparency = 0.7
+		table.insert(self.rings, { part = ring, at = pad.at, r = pad.r })
+		if pad.id ~= "throw" then
+			sign(P.parent, at(pad.at.X, 7.5, pad.at.Z), 13, 3, { { text = pad.label, h = 1, color = Color3.new(1, 1, 1) } })
+		end
+	end
+
+	------------------------------------------------------------ plots
+	for i, plot in Layout.PLOTS do
+		local f = Kit.folder("Plot" .. i, root)
+		local Q = S:sub(f, CFrame.new(plot.at))
+		local w, d = Layout.PLOT_X / 2, Layout.PLOT_Z / 2
+		local c1, c2 = hex(({ "58B8F0", "FF7A5C", "B45CF0", "FFC23A", "FF6CB4", "3CD8A8" })[i]), hex("F4F6FA")
+		Q:box(-w - 0.8, 0, -d - 0.8, w + 0.8, 0.5, d + 0.8, side(c1:Lerp(Color3.new(), 0.45)))
+		Q:box(-w, 0.5, -d, w, 0.7, d, top(c1))
+		for k = 1, 8 do
+			local cf = Layout.pen(plot, k)
+			local p = cf.Position - Layout.ORIGIN - plot.at
+			Q:box(p.X - 3.7, 0.7, p.Z - 3.7, p.X + 3.7, 1.1, p.Z + 3.7, hex("17131C"))
+			Q:box(p.X - 3.4, 0.7, p.Z - 3.4, p.X + 3.4, 1.3, p.Z + 3.4, top(c2))
+		end
+		-- fence along the back and sides
+		for _, e in { { -w, -d, w, -d }, { -w, d, w, d }, { -plot.side * w, -d, -plot.side * w, d } } do
+			local a, b = V(e[1], 0.7, e[2]), V(e[3], 0.7, e[4])
+			local len = (b - a).Magnitude
+			for k = 0, math.floor(len / 5.6) do
+				Q:at(a:Lerp(b, math.min(1, k * 5.6 / len)), 0.9, 3.2, 0.9, side(c2))
+			end
+			for _, y in { 1.2, 2.3 } do
+				Q:block(CFrame.lookAt((a + b) / 2 + V(0, y, 0), b + V(0, y, 0)), V(0.45, 0.55, len), side(c1))
+			end
+		end
+		local name = sign(f, Layout.ORIGIN + plot.at + V(-plot.side * (w + 1), 13.5, 0), 19, 5.6, {
+			{ text = "EMPTY PLOT", h = 0.58, color = Color3.new(1, 1, 1) },
+			{ text = "", h = 0.42, color = hex("A8F06A") },
+		})
+		self.plots[i] = { folder = f, plot = plot, name = name, beasts = {} }
+	end
+	return self
+end
+
+-- Creatures change now and then; only then is a plot rebuilt.
+function Hub:refresh()
+	local owner = {}
+	for _, p in Players:GetPlayers() do
+		local i = p:GetAttribute("Plot")
+		if i then
+			owner[i] = p
+		end
+	end
+	for i, q in self.plots do
+		local p = owner[i]
+		local pens = if p then p:GetAttribute("Pens") or "" else ""
+		local rate = if p then p:GetAttribute("Income") or 0 else 0
+		q.name[1].Text = if p then p.DisplayName else "EMPTY PLOT"
+		q.name[2].Text = if p and rate > 0 then "+" .. Rules.money(rate) .. "/s" else ""
+		q.mine = p ~= nil and p == Players.LocalPlayer
+		if pens ~= q.pens then
+			q.pens = pens
+			for _, b in q.beasts do
+				b.beast:destroy()
+				b.tag:Destroy()
+			end
+			table.clear(q.beasts)
+			for k, key in string.split(pens, ",") do
+				local c, v = Rules.parse(key)
+				if c and v and k <= 8 then
+					local beast = Beasts.new(c.id, v.id, q.folder)
+					local home = Layout.pen(q.plot, k) + V(0, 1.3, 0)
+					beast:place(home, 0.98)
+					local tone = Rules.RARITY[c.rarity]
+					local tag = Kit.folder("Tag", q.folder)
+					sign(tag, home.Position + V(0, beast.height + 1.3, 0), 8.4, 2.1, {
+						{ text = (if v.name ~= "" then v.name .. " " else "") .. c.name, h = 0.5, color = hex(tone[1]) },
+						{ text = Rules.money(c.income * v.mult) .. "/s", h = 0.5, color = hex("A8F06A") },
+					}, 75)
+					q.beasts[k] = { beast = beast, home = home, tag = tag }
+				end
+			end
+		end
+	end
+end
+function Hub:show(v: boolean)
+	self.visible = v
+	self.root.Parent = if v then self.parent else nil
+end
+
+-- The pad somebody is standing on, if any.
+function Hub.padAt(p: Vector3): any
+	local q = p - Layout.ORIGIN
+	if q.Z < -66 and math.abs(q.X) < 13 then
+		return Layout.PADS[1] -- anywhere in the gateway
+	end
+	for _, pad in Layout.PADS do
+		if (V(q.X, 0, q.Z) - pad.at).Magnitude < pad.r and math.abs(q.Y) < 12 then
+			return pad
+		end
+	end
+	return nil
+end
+
+-- Outlines are measured in screen pixels, so they have to thin out with distance like the
+-- lettering does.
+local function outlines()
+	local camera = Workspace.CurrentCamera
+	local eye, focal = camera.CFrame.Position, camera.ViewportSize.Y / 2 / math.tan(math.rad(camera.FieldOfView) / 2)
+	for i = #signs, 1, -1 do
+		local q = signs[i]
+		if not q.gui.Parent then
+			table.remove(signs, i)
+			continue
+		end
+		local d = (q.at - eye).Magnitude
+		if d < q.gui.MaxDistance then
+			for _, k in q.strokes do
+				local t = math.clamp(0.075 * math.min(100, k.h * focal / d), 0.6, 7)
+				if math.abs(k.s.Thickness - t) > 0.12 then
+					k.s.Thickness = t
+				end
+			end
+		end
+	end
+end
+
+function Hub:step(dt: number)
+	self.clock += dt
+	outlines()
+	local parts, cfs = {}, {}
+	for i, r in self.rings do
+		local u = (self.clock * 0.5 + i * 0.25) % 1
+		r.part.Transparency = 0.55 + 0.45 * u
+		table.insert(parts, r.part)
+		table.insert(cfs, CFrame.new(Layout.ORIGIN + r.at + V(0, 0.7 + u * 3, 0)) * CFrame.Angles(0, 0, math.pi / 2))
+	end
+	Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	for _, q in self.plots do
+		if q.mine then
+			for k, b in q.beasts do
+				local t = self.clock * 2.1 + k * 1.7
+				b.beast:place(b.home * CFrame.new(0, 0.35 * math.max(0, math.sin(t)), 0) * CFrame.Angles(0, 0.16 * math.sin(t * 0.37), 0), 0.98)
+			end
+		end
+	end
+end
+
+return Hub
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">HubLayout</string>
+          <string name="Source"><![CDATA[-- Where things are on the plaza. The server builds the invisible floor and walls from this,
+-- every client builds what is seen on top of them (Hub.luau).
+local V = Vector3.new
+local Layout = {}
+
+-- far to the side of the throwing lane, so nobody ever stands in a throw
+Layout.ORIGIN = V(-4000, 0, 0)
+Layout.HALF_X, Layout.HALF_Z = 92, 88 -- inner edge of the walls
+
+-- six plots, three on either side of the path; `side` is the direction its front faces
+Layout.PLOTS = {}
+for i, z in { -28, 14, 56 } do
+	Layout.PLOTS[i * 2 - 1] = { at = V(-58, 0, z), side = 1 }
+	Layout.PLOTS[i * 2] = { at = V(58, 0, z), side = -1 }
+end
+Layout.PLOT_X, Layout.PLOT_Z = 46, 34
+
+-- where each of the eight pens is, seen from the middle of a plot
+function Layout.pen(plot: any, i: number): CFrame
+	local row, col = math.floor((i - 1) / 4), (i - 1) % 4
+	local p = plot.at + V(plot.side * (6 - row * 15), 0, (col - 1.5) * 8.2)
+	return CFrame.new(Layout.ORIGIN + p) * CFrame.Angles(0, -plot.side * math.pi / 2, 0)
+end
+
+-- walk onto one of these and its window opens
+Layout.PADS = {
+	{ id = "throw", at = V(0, 0, -62), r = 9, label = "THROW", color = "F0A018" },
+	{ id = "shop", at = V(-20, 0, 40), r = 6, label = "SHOP", color = "3FA0F0" },
+	{ id = "creatures", at = V(20, 0, 40), r = 6, label = "CREATURES", color = "5CCB3C" },
+	{ id = "rebirth", at = V(0, 0, 70), r = 6, label = "REBIRTH", color = "B95CE4" },
+}
+Layout.SPAWN = V(0, 0, 10)
+
+function Layout.solids(parent: any)
+	local f = Instance.new("Folder")
+	f.Name = "PlazaSolids"
+	local function solid(name: string, class: string, p: Vector3, size: Vector3): any
+		local b: any = Instance.new(class)
+		b.Name = name
+		b.Anchored = true
+		b.Transparency = 1
+		b.CastShadow = false
+		b.TopSurface = Enum.SurfaceType.Smooth
+		b.BottomSurface = Enum.SurfaceType.Smooth
+		b.Size = size
+		b.CFrame = CFrame.new(Layout.ORIGIN + p)
+		b.Parent = f
+		return b
+	end
+	local x, z = Layout.HALF_X, Layout.HALF_Z
+	solid("Floor", "Part", V(0, -4, 0), V(x * 2 + 40, 8, z * 2 + 40))
+	for s = -1, 1, 2 do
+		solid("Wall", "Part", V(s * (x + 4), 40, 0), V(8, 80, z * 2 + 40))
+		solid("Wall", "Part", V(0, 40, s * (z + 4)), V(x * 2 + 40, 80, 8))
+	end
+	for s = -1, 1, 2 do
+		solid("Wall", "Part", V(s * 17, 13, -76), V(8, 26, 8)) -- the towers of the gate
+	end
+	-- the raised floors of the plots and pens, low enough to walk up on
+	for _, plot in Layout.PLOTS do
+		solid("Step", "Part", plot.at + V(0, 0.35, 0), V(Layout.PLOT_X, 0.7, Layout.PLOT_Z))
+		for i = 1, 8 do
+			solid("Step", "Part", Layout.pen(plot, i).Position - Layout.ORIGIN + V(0, 0.65, 0), V(6.8, 1.3, 6.8))
+		end
+	end
+	local spawn = solid("Spawn", "SpawnLocation", Layout.SPAWN + V(0, 0.1, 0), V(14, 0.4, 14))
+	spawn.Neutral = true
+	spawn.Duration = 0
+	f.Parent = parent
+	return f
+end
+
+return Layout
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">Icons</string>
           <string name="Source"><![CDATA[-- The illustrated HUD icons, built from live rounded frames (no image assets).
@@ -2221,11 +4104,87 @@ function Icons.arm(parent: any, z: number)
 	line(112, 604, 110, 680, 1.7, hex("F2D684"))
 end
 
+-- Icons for the menu buttons and windows. All fill a square parent.
+local LINE = hex("17131C")
+-- draws every shape twice: a dark, slightly larger copy, then the colour
+local function outlined(parent: any, z: number, grow: number, draw: any)
+	draw(z, grow, true)
+	draw(z + 1, 0, false)
+end
+function Icons.coin(parent: any, z: number)
+	piece(parent, 0.5, 0.5, 0.96, 0.96, 0, LINE, 0.5, z)
+	piece(parent, 0.5, 0.5, 0.82, 0.82, 0, hex("E8951C"), 0.5, z + 1)
+	piece(parent, 0.5, 0.47, 0.8, 0.78, 0, hex("FFD23A"), 0.5, z + 2)
+	piece(parent, 0.5, 0.47, 0.58, 0.56, 0, hex("F2B02A"), 0.5, z + 3)
+	capsule(parent, 0.5, 0.3, 0.5, 0.64, 0.1, hex("FFF0A0"), z + 4)
+	piece(parent, 0.33, 0.25, 0.2, 0.09, -38, Color3.new(1, 1, 1), 0.5, z + 5, 0.25)
+end
+function Icons.paw(parent: any, z: number)
+	outlined(parent, z, 0.1, function(layer: number, g: number, dark: boolean)
+		local col = if dark then LINE else hex("FFF4E4")
+		for _, q in { { 0.17, 0.42, 0.2, 0.27, -24 }, { 0.38, 0.22, 0.21, 0.29, -8 }, { 0.62, 0.22, 0.21, 0.29, 8 }, { 0.83, 0.42, 0.2, 0.27, 24 } } do
+			piece(parent, q[1], q[2], q[3] + g, q[4] + g, q[5], col, 0.5, layer)
+		end
+		piece(parent, 0.5, 0.65, 0.42 + g, 0.36 + g, 0, col, 0.5, layer)
+		piece(parent, 0.35, 0.76, 0.26 + g, 0.24 + g, 0, col, 0.5, layer)
+		piece(parent, 0.65, 0.76, 0.26 + g, 0.24 + g, 0, col, 0.5, layer)
+	end)
+end
+-- Two arrows chasing upwards.
+function Icons.rebirth(parent: any, z: number)
+	outlined(parent, z, 0.11, function(layer: number, g: number, dark: boolean)
+		for i, y in { 0.2, 0.52 } do
+			local col = if dark then LINE elseif i == 1 then hex("FFE45C") else hex("FF9A32")
+			capsule(parent, 0.2, y + 0.26, 0.5, y, 0.17 + g, col, layer)
+			capsule(parent, 0.5, y, 0.8, y + 0.26, 0.17 + g, col, layer)
+		end
+	end)
+end
+function Icons.basket(parent: any, z: number)
+	outlined(parent, z, 0.09, function(layer: number, g: number, dark: boolean)
+		capsule(parent, 0.27, 0.42, 0.42, 0.14, 0.08 + g, if dark then LINE else hex("E8EEF6"), layer)
+		capsule(parent, 0.73, 0.42, 0.58, 0.14, 0.08 + g, if dark then LINE else hex("E8EEF6"), layer)
+		piece(parent, 0.5, 0.68, 0.72 + g, 0.4 + g, 0, if dark then LINE else hex("F0503C"), 0.22, layer)
+		piece(parent, 0.5, 0.47, 0.9 + g, 0.15 + g, 0, if dark then LINE else hex("FF7A5C"), 0.5, layer)
+	end)
+	for i = -1, 1 do
+		piece(parent, 0.5 + i * 0.2, 0.72, 0.07, 0.22, 0, hex("B42C24"), 0.5, z + 3)
+	end
+end
+-- A flag on a green hill: the way to the plaza.
+function Icons.flag(parent: any, z: number)
+	outlined(parent, z, 0.09, function(layer: number, g: number, dark: boolean)
+		piece(parent, 0.5, 0.84, 0.74 + g, 0.22 + g, 0, if dark then LINE else hex("5CD02C"), 0.5, layer)
+		capsule(parent, 0.34, 0.14, 0.34, 0.78, 0.08 + g, if dark then LINE else hex("F4F0E4"), layer)
+		piece(parent, 0.59, 0.28, 0.42 + g, 0.3 + g, 0, if dark then LINE else hex("3FA0F0"), 0.16, layer)
+	end)
+	piece(parent, 0.59, 0.22, 0.34, 0.07, 0, hex("9AD4FF"), 0.5, z + 3)
+end
+-- Arrow down the lane: back to throwing.
+function Icons.throw(parent: any, z: number)
+	outlined(parent, z, 0.1, function(layer: number, g: number, dark: boolean)
+		local col = if dark then LINE else hex("FFFFFF")
+		capsule(parent, 0.5, 0.84, 0.5, 0.24, 0.2 + g, col, layer)
+		capsule(parent, 0.2, 0.46, 0.5, 0.18, 0.18 + g, col, layer)
+		capsule(parent, 0.8, 0.46, 0.5, 0.18, 0.18 + g, col, layer)
+	end)
+end
+function Icons.pen(parent: any, z: number)
+	outlined(parent, z, 0.08, function(layer: number, g: number, dark: boolean)
+		for i = 0, 3 do
+			piece(parent, 0.14 + i * 0.24, 0.52, 0.13 + g, 0.72 + g, 0, if dark then LINE else hex("FFE9C4"), 0.3, layer)
+		end
+		for _, y in { 0.4, 0.68 } do
+			piece(parent, 0.5, y, 0.94 + g, 0.12 + g, 0, if dark then LINE else hex("E0A860"), 0.4, layer)
+		end
+	end)
+end
+
 return Icons
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Kingdom</string>
           <string name="Source"><![CDATA[-- Eclipse Kingdom: palace fronts on both sides of the lane, the castle island past the end
@@ -2934,7 +4893,7 @@ return Kingdom
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Kit</string>
           <string name="Source"><![CDATA[-- Part-building helpers. Everything in the scene is a plain Part or WedgePart: there are
@@ -3112,7 +5071,7 @@ return Kit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">OpeningHud</string>
           <string name="Source"><![CDATA[-- Aiming screen: power meter, prompt, luck plaque, counters. Positions are the measured
@@ -3183,12 +5142,23 @@ function Hud.new(playerGui: any)
 	local ticket = L:frame(pl, { name = "Ticket", x = 1025, y = 134, w = 109, h = 46, r = 23, z = 11, gradient = { hex("363A50"), hex("26283C") } })
 	local c1 = L:frame(ticket, { name = "Carrot", x = 5, y = 7, w = 49, h = 36, clear = true })
 	Icons.carrot(c1.inst, 1)
-	L:text(ticket, { name = "Count", text = "1", width = 10.5, cx = 88, cy = 24.5, stroke = 4, z = 3, gradient = { { 0, hex("FFF23A") }, { 0.35, hex("F4F04A") }, { 0.55, hex("6FE0B0") }, { 0.8, hex("3FA8F0") }, { 1, hex("5A6CF0") } } })
+	self.count = L:text(ticket, { name = "Count", text = "1", width = 10.5, cx = 88, cy = 24.5, stroke = 4, z = 3, gradient = { { 0, hex("FFF23A") }, { 0.35, hex("F4F04A") }, { 0.55, hex("6FE0B0") }, { 0.8, hex("3FA8F0") }, { 1, hex("5A6CF0") } } })
 
 	L:frame(pl, { name = "DetailsEdge", x = 1014, y = 191, w = 133, h = 43.5, r = 12, color = hex("10131F"), z = 10 })
 	L:frame(pl, { name = "DetailsBase", x = 1018, y = 195, w = 125, h = 35, r = 8, color = hex("2558B4"), z = 11 })
 	L:frame(pl, { name = "Details", x = 1018, y = 195, w = 125, h = 31.5, r = 8, z = 12, gradient = { { 0, hex("78CBF6") }, { 0.22, hex("5CB2F0") }, { 0.55, hex("4796E8") }, { 1, hex("3A7EDC") } } })
 	L:text(pl, { name = "DetailsText", text = "DETAILS", width = 73, cx = 1080, cy = 211, stroke = 3, z = 13 })
+
+	-- the plaque switches the carrot on and off, DETAILS opens the list of odds
+	local function press(name: string): any
+		return function()
+			if self.onPress then
+				self.onPress(name)
+			end
+		end
+	end
+	L:button(pl, { name = "PlaqueHit", x = 914, y = 44, w = 332, h = 140, on = press("plaque") })
+	L:button(pl, { name = "DetailsHit", x = 1008, y = 186, w = 145, h = 52, z = 21, on = press("details") })
 
 	-- gold pill that replaces the plaque once the luck is spent
 	self.spent = L:frame(tr, { name = "Spent", x = 0, y = 0, w = 1, h = 1, clear = true, z = 2 })
@@ -3209,8 +5179,17 @@ function Hud.new(playerGui: any)
 	Icons.arm(arm.inst, 1)
 	local cyan = { { 0, hex("2E7CE0") }, { 0.25, hex("2F92E2") }, { 0.55, hex("26AEE2") }, { 0.8, hex("2CCCDC") }, { 1, hex("30D4DA") } }
 	self.carrots = L:text(bl, { name = "Carrots", text = "1", width = 10.5, cx = 125, cy = 568, align = "left", stroke = 4, gradient = cyan })
-	L:text(bl, { name = "Strength", text = "11433", width = 79, cx = 124, cy = 613, align = "left", stroke = 4, gradient = cyan })
+	self.strength = L:text(bl, { name = "Strength", text = "11433", width = 79, cx = 124, cy = 613, align = "left", stroke = 4, gradient = cyan })
+	self.stats = { carrots = "1", strength = "11433", lit = true }
 	return self
+end
+-- What the counters read, and whether the next throw spends a carrot.
+function Hud:setStats(carrots: string, strength: string, lit: boolean)
+	self.stats = { carrots = carrots, strength = strength, lit = lit }
+	self.carrots:setText(carrots)
+	self.count:setText(carrots)
+	self.strength:setText(strength)
+	self:setPlaqueDim(if lit then 0 else 1)
 end
 
 -- p is the pill centre in reference pixels.
@@ -3242,9 +5221,8 @@ function Hud:reset()
 	self.power:show(false)
 	self.plaque:show(true)
 	self.spent:show(false)
-	self.carrots:setText("1")
+	self:setStats(self.stats.carrots, self.stats.strength, self.stats.lit)
 	self:setGlow(0)
-	self:setPlaqueDim(0)
 	self:setPlaquePop(1)
 end
 function Hud:hideAll()
@@ -3272,10 +5250,13 @@ function Hud:setPlaqueDim(a: number)
 	self.shade.inst.BackgroundTransparency = 1 - 0.62 * a
 	self.luckText.face.inst.TextColor3 = Color3.new(1, 1, 1):Lerp(hex("8A7A62"), a)
 end
-function Hud:perfect()
-	self.prompt:setText("PERFECT!")
-	self.prompt.face.inst.TextColor3 = hex("8FEE86")
-	self.marker.inst.BackgroundColor3 = hex("9CF08C")
+local GRADES = { ["PERFECT!"] = "8FEE86", ["GREAT!"] = "D2F06E", ["GOOD!"] = "FFE27A", ["WEAK!"] = "F5A56E" }
+-- The verdict on the throw, e.g. "PERFECT!" and "+20 POWER".
+function Hud:verdict(grade: string, gain: string)
+	self.prompt:setText(grade)
+	self.prompt.face.inst.TextColor3 = hex(GRADES[grade])
+	self.marker.inst.BackgroundColor3 = if grade == "PERFECT!" then hex("9CF08C") else hex(GRADES[grade])
+	self.power:setText(gain)
 	self.power:show(true)
 end
 function Hud:setPower(size: number, alpha: number, f: number)
@@ -3291,7 +5272,7 @@ return Hud
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Plaza</string>
           <string name="Source"><![CDATA[-- The lobby behind the platform. It is only on screen for the half second in which the
@@ -3480,7 +5461,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">Props</string>
           <string name="Source"><![CDATA[-- Block-built scenery shared by the opening and the flight zones.
@@ -3599,16 +5580,18 @@ return Props
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">RevealHud</string>
           <string name="Source"><![CDATA[-- Rarity counter, luck headings, the name that fills in letter by letter, and the result.
 local Ui = require(script.Parent.Ui)
 local Timeline = require(script.Parent.Timeline)
+local Rules = require(script.Parent.Rules)
 local hex = Color3.fromHex
 local RevealHud = {}
 RevealHud.__index = RevealHud
 
+local UNIT = 639 / Ui.unitWidth(Timeline.NAME) -- size of the name's lettering
 local HEADINGS = {
 	{ 442.8, "LUCKY!", 138, -3, 1.5, { hex("FFF2C4"), hex("E8C77A") } },
 	{ 461, "SUPER LUCKY!", 262, 3.5, 1.55, { hex("FF3E62"), hex("C81440") } },
@@ -3645,38 +5628,86 @@ function RevealHud.new(playerGui: any)
 		self.headings[i] = t
 	end
 
-	-- name slots, spaced by the finished name so nothing moves as letters arrive
-	local name = Timeline.NAME
-	local unit = 639 / Ui.unitWidth(name)
+	-- enough name slots for the longest name
 	self.slots = {}
-	local x = 640 - 639 / 2
-	for i = 1, #name do
-		local ch = string.sub(name, i, i)
-		local w = Ui.unitWidth(string.sub(name, 1, i)) * unit - Ui.unitWidth(string.sub(name, 1, i - 1)) * unit
-		if ch ~= " " then
-			local slot = {}
-			slot.back = L:frame(low, { name = "SlotEdge", x = x - 3.4, y = 567.6, w = w + 6.8, h = 13.4, r = 5, color = Ui.INK, z = 1 })
-			slot.bar = L:frame(low, { name = "Slot", x = x + 0.9, y = 571.2, w = w - 1.8, h = 6.2, r = 2, color = hex("F6F6F4"), z = 2 })
-			slot.letter = L:title(low, { name = "Letter", text = ch, size = unit, cx = x + w / 2, cy = 553, stroke = 4.4, drop = 1.6, z = 4, w = 120 })
-			self.slots[i] = slot
-		end
-		x += w
+	for i = 1, #Timeline.NAME do
+		local slot = {}
+		slot.back = L:frame(low, { name = "SlotEdge", w = 10, h = 13.4, r = 5, color = Ui.INK, z = 1 })
+		slot.bar = L:frame(low, { name = "Slot", w = 10, h = 6.2, r = 2, color = hex("F6F6F4"), z = 2 })
+		slot.letter = L:title(low, { name = "Letter", text = "", size = UNIT, cx = 640, cy = 553, stroke = 4.4, drop = 1.6, z = 4, w = 120 })
+		self.slots[i] = slot
 	end
 
 	-- result
+	local small = 261 / Ui.unitWidth("$15.5Ocd/s (x2)")
+	self.small = small
 	self.result = {
-		L:title(low, { name = "Variant", text = "RUBY", width = 81, cx = 640, cy = 499, stroke = 4, drop = 1.4, z = 6, gradient = { hex("FF8A84"), hex("D83A5E") } }),
-		L:title(low, { name = "Name", text = name, width = 639, cx = 640, cy = 552, stroke = 5, drop = 2, z = 6, gradient = { { 0, hex("F8DC6C") }, { 0.5, hex("EDB54A") }, { 1, hex("C87E2A") } } }),
-		L:title(low, { name = "Rarity", text = "INFINITE", width = 154, cx = 640, cy = 609, stroke = 4, drop = 1.4, z = 6, gradient = { hex("D4FBF4"), hex("9CECEC") } }),
+		L:title(low, { name = "Variant", text = "RUBY", width = 81, cx = 640, cy = 499, stroke = 4, drop = 1.4, z = 6, w = 400, gradient = { hex("FF8A84"), hex("D83A5E") } }),
+		L:title(low, { name = "Name", text = Timeline.NAME, width = 639, cx = 640, cy = 552, stroke = 5, drop = 2, z = 6, gradient = { { 0, hex("F8DC6C") }, { 0.5, hex("EDB54A") }, { 1, hex("C87E2A") } } }),
+		L:title(low, { name = "Rarity", text = "INFINITE", width = 154, cx = 640, cy = 609, stroke = 4, drop = 1.4, z = 6, w = 400, gradient = { hex("D4FBF4"), hex("9CECEC") } }),
+		L:title(low, { name = "Income", text = "$1/s", size = small, cx = 640, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, w = 300, gradient = { hex("C8F46C"), hex("7ED83A") } }),
+		L:title(low, { name = "Bonus", text = "(x2)", size = small, cx = 640, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, gradient = { hex("FFE86A"), hex("EFBE34") } }),
 	}
-	local income = 261
-	local rate, bonus = "$15.5Ocd/s", " (x2)"
-	local u = income / Ui.unitWidth(rate .. bonus)
-	local left = 640 - income / 2
-	table.insert(self.result, L:title(low, { name = "Income", text = rate, size = u, cx = left, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, gradient = { hex("C8F46C"), hex("7ED83A") } }))
-	table.insert(self.result, L:title(low, { name = "Bonus", text = "(x2)", size = u, cx = left + Ui.unitWidth(rate .. " ") * u, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, gradient = { hex("FFE86A"), hex("EFBE34") } }))
+	self:setResult(Rules.REFERENCE)
 	self:reset()
 	return self
+end
+-- What this reveal ends on. Without `cap` it plays as in the recording; otherwise the counter
+-- stops at frame `cap` of the recording, where it reads this creature's odds.
+function RevealHud:setResult(r: any, cap: number?, from: number?)
+	self.r, self.cap = r, cap
+	local name = r.name
+	-- slots are spaced by the finished name so nothing moves as letters arrive
+	local x = 640 - Ui.unitWidth(name) * UNIT / 2
+	self.used = {}
+	for i, slot in self.slots do
+		local ch = string.sub(name, i, i)
+		if ch ~= "" then
+			local w = Ui.unitWidth(string.sub(name, 1, i)) * UNIT - (if i > 1 then Ui.unitWidth(string.sub(name, 1, i - 1)) * UNIT else 0)
+			if ch ~= " " then
+				slot.back:move(x - 3.4, 567.6)
+				slot.back:resize(w + 6.8, 13.4)
+				slot.bar:move(x + 0.9, 571.2)
+				slot.bar:resize(w - 1.8, 6.2)
+				slot.letter:setText(ch)
+				slot.letter:move(x + w / 2, 553)
+				self.used[i] = slot
+			end
+			x += w
+		end
+	end
+	if cap then
+		-- letters turn up one by one in a mixed order while the counter climbs
+		local order = {}
+		for i in self.used do
+			table.insert(order, i)
+		end
+		table.sort(order, function(a, b)
+			return (a * 7919) % 31 * 100 + a < (b * 7919) % 31 * 100 + b
+		end)
+		local a = (from or cap) + (cap - (from or cap)) * 0.3
+		self.slotsFrom = a
+		self.letters = {}
+		for k, i in order do
+			self.letters[k] = { a + (cap - a) * k / (#order + 1), i }
+		end
+	else
+		self.slotsFrom, self.letters = 498, Timeline.LETTERS
+	end
+
+	local variant, title, rarity, income, bonus = table.unpack(self.result)
+	local v, c = Rules.variantById[r.variant].colors, Rules.RARITY[r.rarity]
+	variant:setText(r.variantName)
+	variant:setColors(seq(hex(v[1]), hex(v[2])))
+	title:setText(name)
+	rarity:setText(r.rarity)
+	rarity:setColors(seq(hex(c[1]), hex(c[2])))
+	income:setText(r.income)
+	bonus:setText(r.bonus)
+	local whole = r.income .. (if r.bonus ~= "" then " " .. r.bonus else "")
+	local left = 640 - Ui.unitWidth(whole) * self.small / 2
+	income:move(left, 654)
+	bonus:move(left + Ui.unitWidth(r.income .. " ") * self.small, 654)
 end
 function RevealHud:show(v: boolean)
 	if self.layer.gui.Enabled ~= v then
@@ -3708,7 +5739,9 @@ function RevealHud:reset()
 end
 
 function RevealHud:update(f: number)
-	local text = "1 in " .. Timeline.commas(Timeline.odds(f))
+	-- how far the counter and its headings have got; stays put once the creature is out
+	local reached = math.min(f, self.cap or f)
+	local text = "1 in " .. Timeline.commas(if f >= 680 then self.r.odds else math.min(Timeline.odds(reached), self.r.odds))
 	if text ~= self.text then
 		self.text = text
 		self.counter:setText(text)
@@ -3717,7 +5750,7 @@ function RevealHud:update(f: number)
 	-- the counter thumps once per second while it climbs, harder on each heading
 	local current = 0
 	for i, h in HEADINGS do
-		if f >= h[1] then
+		if reached >= h[1] then
 			current = i
 		end
 	end
@@ -3768,9 +5801,9 @@ function RevealHud:update(f: number)
 	end
 
 	-- name
-	local slotsOn = f >= 498 and f < 680
+	local slotsOn = f >= self.slotsFrom and f < 680
 	if slotsOn or self.slotState then
-		for i, s in self.slots do
+		for _, s in self.used do
 			if s.filled == nil and slotsOn then
 				s.back:show(true)
 				s.bar:show(true)
@@ -3780,9 +5813,9 @@ function RevealHud:update(f: number)
 		self.slotState = slotsOn
 	end
 	if slotsOn then
-		for _, q in Timeline.LETTERS do
+		for _, q in self.letters do
 			local s = self.slots[q[2]]
-			if f >= q[1] and s.filled == false then
+			if s and f >= q[1] and s.filled == false then
 				s.filled = true
 				s.at = f
 				s.back:show(false)
@@ -3827,7 +5860,365 @@ return RevealHud
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="23">
+        <Properties>
+          <string name="Name">Rules</string>
+          <string name="Source"><![CDATA[-- The numbers behind the game: creatures and their odds, luck, prices, rebirths. No
+-- Instances and no services, so server, client and tests all run exactly the same rules.
+-- The server is the only one whose answer counts; the client uses these to predict.
+local Timeline = require(script.Parent.Timeline)
+local Config = require(script.Parent.Config)
+
+local Rules = {}
+
+---------------------------------------------------------------- creatures
+-- `odds` is the N in "1 in N". Multiply your luck by k and everything is k times as likely.
+-- `income` is cash per second for each one standing in your pens.
+Rules.CREATURES = {
+	{ id = "snail", name = "PEBBLE SNAIL", odds = 2, income = 1, rarity = "COMMON" },
+	{ id = "bunny", name = "MEADOW BUNNY", odds = 5, income = 2, rarity = "COMMON" },
+	{ id = "lamb", name = "CLOVER LAMB", odds = 10, income = 4, rarity = "COMMON" },
+	{ id = "piglet", name = "MUDHOOF PIGLET", odds = 20, income = 9, rarity = "UNCOMMON" },
+	{ id = "tortoise", name = "CACTUS TORTOISE", odds = 45, income = 20, rarity = "UNCOMMON" },
+	{ id = "penguin", name = "FROSTBEAK PENGUIN", odds = 100, income = 45, rarity = "RARE" },
+	{ id = "panda", name = "BAMBOO PANDA", odds = 200, income = 100, rarity = "RARE" },
+	{ id = "bee", name = "HONEYCROWN BEE", odds = 400, income = 220, rarity = "EPIC" },
+	{ id = "fox", name = "EMBERTAIL FOX", odds = 800, income = 500, rarity = "EPIC" },
+	{ id = "owl", name = "STORMWING OWL", odds = 1500, income = 1100, rarity = "LEGENDARY" },
+	{ id = "crab", name = "CORAL CRAB", odds = 3500, income = 3000, rarity = "LEGENDARY" },
+	{ id = "toad", name = "TOXIC TOAD", odds = 8000, income = 8500, rarity = "MYTHIC" },
+	{ id = "unicorn", name = "CANDY UNICORN", odds = 20000, income = 25000, rarity = "MYTHIC" },
+	{ id = "rhino", name = "MAGMA RHINO", odds = 50000, income = 80000, rarity = "GODLY" },
+	{ id = "wolf", name = "SHADOW WOLF", odds = 125000, income = 260000, rarity = "GODLY" },
+	{ id = "stag", name = "CELESTIAL STAG", odds = 400000, income = 1.2e6, rarity = "SECRET" },
+	{ id = "dragon", name = "GALAXY DRAGON", odds = 1500000, income = 7e6, rarity = "SECRET" },
+	{ id = "aurochs", name = "CROWNBREAKER AUROCHS", odds = 7750496, income = 7.75e57, rarity = "INFINITE" },
+}
+-- light and dark end of the lettering
+Rules.RARITY = {
+	COMMON = { "F4F6F8", "C4CCD6" },
+	UNCOMMON = { "B8F48A", "5CCB3C" },
+	RARE = { "A4DCFF", "3C94F0" },
+	EPIC = { "E4B4FF", "A04CF0" },
+	LEGENDARY = { "FFE68A", "F0A428" },
+	MYTHIC = { "FFB0D0", "F03C7C" },
+	GODLY = { "FFB48A", "E8401C" },
+	SECRET = { "C8C4FF", "5A48E8" },
+	INFINITE = { "D4FBF4", "9CECEC" },
+}
+-- Rolled on its own after the creature. `chance` is out of 1000.
+Rules.VARIANTS = {
+	{ id = "normal", name = "", mult = 1, chance = 850, colors = { "FFFFFF", "FFFFFF" } },
+	{ id = "gold", name = "GOLD", mult = 1.5, chance = 90, colors = { "FFF0A0", "F0B428" } },
+	{ id = "ruby", name = "RUBY", mult = 2, chance = 40, colors = { "FF8A84", "D83A5E" } },
+	{ id = "diamond", name = "DIAMOND", mult = 3, chance = 16, colors = { "D8FAFF", "6CD0F4" } },
+	{ id = "rainbow", name = "RAINBOW", mult = 5, chance = 4, colors = { "FF9AE0", "8AF0C0" } },
+}
+Rules.byId, Rules.variantById = {}, {}
+for i, c in Rules.CREATURES do
+	c.index = i
+	Rules.byId[c.id] = c
+end
+for _, v in Rules.VARIANTS do
+	Rules.variantById[v.id] = v
+end
+
+-- One stack of creatures is stored under "id:variant".
+function Rules.key(id: string, variant: string): string
+	return id .. ":" .. variant
+end
+function Rules.parse(key: string): (any, any)
+	local at = string.find(key, ":", 1, true)
+	if not at then
+		return nil, nil
+	end
+	return Rules.byId[string.sub(key, 1, at - 1)], Rules.variantById[string.sub(key, at + 1)]
+end
+function Rules.worth(key: string): number
+	local c, v = Rules.parse(key)
+	return if c and v then c.income * v.mult else 0
+end
+
+---------------------------------------------------------------- the throw
+Rules.FULL_STRENGTH = 11433 -- enough to reach the end of the lane, as in the reference
+Rules.START_STRENGTH = 100
+Rules.PERFECT_AT = 18 -- the meter snaps to a perfect 20 from here on
+Rules.NEAR = -260 -- where the camera stops for the weakest possible throw
+Rules.FAR = Timeline.CAMERA_Z(289)
+Rules.THROW_GAP = 5 -- seconds the server insists on between two throws
+
+function Rules.snap(value: number): number
+	return if value >= Rules.PERFECT_AT then 20 else value
+end
+function Rules.grade(power: number): string
+	return if power >= 20 then "PERFECT!" elseif power >= 13 then "GREAT!" elseif power >= 7 then "GOOD!" else "WEAK!"
+end
+-- World Z at which the camera comes to rest behind the landed item.
+function Rules.reach(strength: number, power: number): number
+	local t = math.clamp(strength / Rules.FULL_STRENGTH, 0, 1) * (0.4 + 0.6 * math.clamp(power, 0, 20) / 20)
+	return Rules.NEAR + (Rules.FAR - Rules.NEAR) * t
+end
+-- Frame of the reference flight at which its camera passes `z`; the counter is read off there.
+function Rules.frameAt(z: number): number
+	local a, b = 110, 289
+	if z <= Rules.FAR then
+		return b
+	end
+	for _ = 1, 24 do
+		local m = (a + b) / 2
+		if Timeline.CAMERA_Z(m) > z then
+			a = m
+		else
+			b = m
+		end
+	end
+	return (a + b) / 2
+end
+function Rules.distanceLuck(z: number): number
+	return Timeline.LUCK(Rules.frameAt(z))
+end
+
+Rules.BOOST = 100 -- what a carrot is worth
+function Rules.charm(level: number): number
+	return 1 + 0.1 * level
+end
+function Rules.rebirthLuck(rebirths: number): number
+	return 1 + 0.5 * rebirths
+end
+function Rules.rebirthIncome(rebirths: number): number
+	return 1 + rebirths
+end
+-- s needs: rebirths, luck
+function Rules.steadyLuck(s: any): number
+	return Rules.charm(s.luck) * Rules.rebirthLuck(s.rebirths)
+end
+function Rules.luck(s: any, power: number, boost: boolean): number
+	return Rules.distanceLuck(Rules.reach(s.strength, power)) * Rules.steadyLuck(s) * (if boost then Rules.BOOST else 1)
+end
+-- `u` is uniform in [0, 1). The chance of rolling at least "1 in N" is luck / N.
+function Rules.roll(luck: number, u: number): any
+	local x = luck / (1 - u)
+	local got = Rules.CREATURES[1]
+	for _, c in Rules.CREATURES do
+		if c.odds <= x then
+			got = c
+		end
+	end
+	return got
+end
+function Rules.rollVariant(u: number): any
+	local x = u * 1000
+	for i = #Rules.VARIANTS, 2, -1 do
+		local v = Rules.VARIANTS[i]
+		if x < v.chance then
+			return v
+		end
+		x -= v.chance
+	end
+	return Rules.VARIANTS[1]
+end
+-- Chance of getting exactly this creature at the given luck.
+function Rules.chance(c: any, luck: number): number
+	local function atLeast(i: number): number
+		local q = Rules.CREATURES[i]
+		return if not q then 0 elseif i == 1 then 1 else math.min(1, luck / q.odds)
+	end
+	return atLeast(c.index) - atLeast(c.index + 1)
+end
+
+---------------------------------------------------------------- upgrades
+Rules.UPGRADES = {
+	arm = { base = 5e3, growth = 2.6, max = 30 },
+	luck = { base = 2e4, growth = 4, max = 20 },
+	pens = { base = 1e5, growth = 20, max = 5 },
+}
+Rules.CARROT_EVERY = 25 -- a free carrot every so many throws
+Rules.CARROT_MAX = 99
+Rules.START_PENS = 3
+
+function Rules.price(s: any, what: string): number
+	if what == "carrot" then
+		return 2.5e5 * 6 ^ s.bought
+	end
+	local u = Rules.UPGRADES[what]
+	return math.floor(u.base * u.growth ^ s[what])
+end
+function Rules.maxed(s: any, what: string): boolean
+	if what == "carrot" then
+		return s.carrots >= Rules.CARROT_MAX
+	end
+	return s[what] >= Rules.UPGRADES[what].max
+end
+function Rules.gain(s: any, power: number): number
+	return math.floor(power * (1 + 0.5 * s.arm))
+end
+function Rules.pens(s: any): number
+	return Rules.START_PENS + s.pens
+end
+
+Rules.REBIRTH_MAX = 25
+function Rules.rebirthPrice(s: any): number
+	return 5e8 * 40 ^ s.rebirths
+end
+function Rules.incomeBoost(s: any): number
+	return Rules.rebirthIncome(s.rebirths)
+end
+
+---------------------------------------------------------------- creatures in the pens
+-- The best earners stand in the pens by themselves; nobody has to manage them.
+function Rules.best(s: any): { string }
+	local all = {}
+	for key, n in s.counts do
+		if Rules.worth(key) > 0 then
+			for _ = 1, math.min(n, Rules.pens(s)) do
+				table.insert(all, key)
+			end
+		end
+	end
+	table.sort(all, function(a, b)
+		local x, y = Rules.worth(a), Rules.worth(b)
+		if x ~= y then
+			return x > y
+		end
+		return a < b
+	end)
+	local out = {}
+	for i = 1, math.min(#all, Rules.pens(s)) do
+		out[i] = all[i]
+	end
+	return out
+end
+function Rules.income(s: any): number
+	local sum = 0
+	for _, key in Rules.best(s) do
+		sum += Rules.worth(key)
+	end
+	return sum * Rules.incomeBoost(s)
+end
+-- Everything that is not standing in a pen, and what it would fetch.
+Rules.SELL_SECONDS = 60
+function Rules.spares(s: any): (any, number, number)
+	local left = table.clone(s.counts)
+	for _, key in Rules.best(s) do
+		left[key] -= 1
+	end
+	local n, cash = 0, 0
+	for key, k in left do
+		n += k
+		cash += k * Rules.worth(key) * Rules.SELL_SECONDS
+	end
+	return left, n, cash * Rules.incomeBoost(s)
+end
+
+---------------------------------------------------------------- saves
+Rules.OFFLINE_HOURS = 8
+Rules.OFFLINE_SHARE = 0.5
+local CEILING = 1e300
+
+local function number(v: any, default: number, low: number, high: number): number
+	if type(v) ~= "number" or v ~= v then
+		return default
+	end
+	return math.clamp(v, low, high)
+end
+local function whole(v: any, default: number, low: number, high: number): number
+	return math.floor(number(v, default, low, high))
+end
+-- A complete, valid save from whatever was stored: missing or damaged fields get defaults.
+function Rules.clean(d: any): any
+	d = if type(d) == "table" then d else {}
+	local s = {
+		cash = number(d.cash, 0, 0, CEILING),
+		strength = whole(d.strength, Rules.START_STRENGTH, 0, 1e15),
+		carrots = whole(d.carrots, 1, 0, Rules.CARROT_MAX), -- the first throw comes with 100x luck
+		bought = whole(d.bought, 0, 0, 400),
+		rebirths = whole(d.rebirths, 0, 0, Rules.REBIRTH_MAX),
+		throws = whole(d.throws, 0, 0, 1e12),
+		last = number(d.last, 0, 0, 1e12),
+		counts = {},
+		found = {},
+	}
+	for name, u in Rules.UPGRADES do
+		s[name] = whole(d[name], 0, 0, u.max)
+	end
+	if type(d.counts) == "table" then
+		for key, n in d.counts do
+			local c, v = nil, nil
+			if type(key) == "string" then
+				c, v = Rules.parse(key)
+			end
+			local k = whole(n, 0, 0, 1e9)
+			if c and v and k > 0 then
+				s.counts[key] = k
+				s.found[c.id] = true
+			end
+		end
+	end
+	if type(d.found) == "table" then
+		for id, yes in d.found do
+			if yes == true and Rules.byId[id] then
+				s.found[id] = true
+			end
+		end
+	end
+	return s
+end
+function Rules.addCash(s: any, n: number)
+	if n == n then
+		s.cash = math.clamp(s.cash + n, 0, CEILING)
+	end
+end
+
+---------------------------------------------------------------- writing numbers
+local SUFFIX = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Udc", "Ddc", "Tdc", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg" }
+-- 1234 -> "1.23K", 1.55e58 -> "15.5Ocd"
+function Rules.short(n: number): string
+	if n < 1000 then
+		local whole10 = math.floor(n * 10 + 0.5) / 10
+		return if whole10 % 1 == 0 then tostring(math.floor(whole10)) else string.format("%.1f", whole10)
+	end
+	local e = math.floor(math.log10(n) / 3 + 1e-9)
+	local v = n / 10 ^ (e * 3)
+	if v >= 999.5 then
+		e += 1
+		v /= 1000
+	end
+	if e > #SUFFIX then
+		return (string.gsub(string.format("%.2e", n), "%+", ""))
+	end
+	local s = if v >= 99.95 then string.format("%.0f", v) elseif v >= 9.995 then string.format("%.1f", v) else string.format("%.2f", v)
+	if string.find(s, ".", 1, true) then
+		s = string.gsub(string.gsub(s, "0+$", ""), "%.$", "")
+	end
+	return s .. SUFFIX[e]
+end
+function Rules.money(n: number): string
+	return "$" .. Rules.short(n)
+end
+
+-- What the reveal has to show for a creature.
+function Rules.result(id: string, variant: string): any
+	local c, v = Rules.byId[id], Rules.variantById[variant]
+	return {
+		id = id,
+		variant = variant,
+		name = c.name,
+		odds = c.odds,
+		rarity = c.rarity,
+		variantName = v.name,
+		income = Rules.money(c.income * v.mult) .. "/s",
+		bonus = if v.mult > 1 then "(x" .. v.mult .. ")" else "",
+	}
+end
+-- The throw in the reference recording.
+Rules.REFERENCE = Rules.result("aurochs", "ruby")
+assert(Rules.REFERENCE.income == "$15.5Ocd/s" and Config.LANE_END < Rules.FAR)
+
+return Rules
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">Sky</string>
           <string name="Source"><![CDATA[-- Backdrop, distance haze and clouds. The backdrop is one large sheet facing the camera
@@ -4023,7 +6414,45 @@ return Sky
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="25">
+        <Properties>
+          <string name="Name">Sounds</string>
+          <string name="Source"><![CDATA[-- Sounds that come with every Roblox client, so nothing has to be uploaded. To use your own,
+-- replace an id with "rbxassetid://<number>".
+local SoundService = game:GetService("SoundService")
+
+local Sounds = {}
+Sounds.LIST = {
+	click = { id = "rbxasset://sounds/clickfast.wav", volume = 0.5, speed = 1 },
+	throw = { id = "rbxasset://sounds/swordslash.wav", volume = 0.5, speed = 0.8 },
+	land = { id = "rbxasset://sounds/snap.mp3", volume = 0.6, speed = 0.7 },
+	count = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.35, speed = 1 },
+	win = { id = "rbxasset://sounds/victory.wav", volume = 0.5, speed = 1 },
+	buy = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5, speed = 1.3 },
+	no = { id = "rbxasset://sounds/clickfast.wav", volume = 0.6, speed = 0.5 },
+}
+local made: { [string]: any } = {}
+
+function Sounds.play(name: string, pitch: number?)
+	local q = Sounds.LIST[name]
+	local s = made[name]
+	if not s then
+		s = Instance.new("Sound")
+		s.Name = "Throw_" .. name
+		s.SoundId = q.id
+		s.Volume = q.volume
+		s.Parent = SoundService
+		made[name] = s
+	end
+	s.PlaybackSpeed = q.speed * (pitch or 1)
+	s:Play()
+end
+
+return Sounds
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">Stage</string>
           <string name="Source"><![CDATA[-- Part builder working in its own coordinates: the same drawing code is used for the
@@ -4087,7 +6516,7 @@ return Stage
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">Timeline</string>
           <string name="Source"><![CDATA[-- Timing measured from the recording. Everything is in its frames (30 per second), with
@@ -4183,6 +6612,16 @@ function Timeline.odds(f: number): number
 	end
 	return ODDS[#ODDS][2]
 end
+-- Frame at which the counter first reaches `n`.
+function Timeline.oddsFrame(n: number): number
+	for i = 2, #ODDS do
+		local a, b = ODDS[i - 1], ODDS[i]
+		if n <= b[2] and b[2] > a[2] then
+			return a[1] + (b[1] - a[1]) * math.clamp((math.log(n) - math.log(a[2])) / (math.log(b[2]) - math.log(a[2])), 0, 1)
+		end
+	end
+	return ODDS[#ODDS][1]
+end
 function Timeline.commas(n: number): string
 	local s = tostring(math.floor(n))
 	while true do
@@ -4248,7 +6687,7 @@ return Timeline
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">Trail</string>
           <string name="Source"><![CDATA[-- The ragged black-violet ribbon behind the projectile: a fixed set of blocks re-laid every
@@ -4356,7 +6795,7 @@ return Trail
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Trench</string>
           <string name="Source"><![CDATA[-- The trench itself: checkered floor, walls, ledges and the stair-step lip, plus the
@@ -4636,7 +7075,7 @@ return Trench
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">Ui</string>
           <string name="Source"><![CDATA[-- Thin layer over GuiObjects: everything is authored in the 1280 x 714 pixels of the
@@ -4726,6 +7165,11 @@ function Item:show(v: boolean)
 	self.inst.Visible = v
 end
 
+-- Groups only: slide everything up or down by reference pixels.
+function Item:shift(dy: number)
+	self.dy = dy
+	self.layer:placeGroup(self)
+end
 -- Groups only: zoom everything inside about a point given in reference pixels.
 function Item:setZoom(zoom: number, cx: number, cy: number)
 	if self.zoom == zoom then
@@ -4743,10 +7187,12 @@ end
 local Layer = {}
 Layer.__index = Layer
 
-function Ui.layer(parent: any, name: string, order: number)
+-- `bleed`: cover the whole screen. Every other layer keeps clear of notches and rounded corners.
+function Ui.layer(parent: any, name: string, order: number, bleed: boolean?)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = if bleed then Enum.ScreenInsets.None else Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = order
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -4756,10 +7202,16 @@ function Ui.layer(parent: any, name: string, order: number)
 	self.conn = Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		self:relayout()
 	end)
+	self.conn2 = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		self:relayout()
+	end)
 	return self
 end
 function Layer:relayout()
-	local vp = Workspace.CurrentCamera.ViewportSize
+	local vp = self.gui.AbsoluteSize -- what is left of the screen inside the safe area
+	if vp.X < 1 or vp.Y < 1 then
+		vp = Workspace.CurrentCamera.ViewportSize
+	end
 	self.vw, self.vh = vp.X, vp.Y
 	self.scale = math.min(vp.X / Config.DESIGN.X, vp.Y / Config.DESIGN.Y)
 	for _, g in self.groups do
@@ -4775,7 +7227,7 @@ end
 function Layer:placeGroup(g: any)
 	local k = self.scale
 	local off = 1 - g.zoom
-	g.inst.Position = UDim2.fromOffset(g.ax * (self.vw - Config.DESIGN.X * k) + off * g.zx * k, g.ay * (self.vh - Config.DESIGN.Y * k) + off * g.zy * k)
+	g.inst.Position = UDim2.fromOffset(g.ax * (self.vw - Config.DESIGN.X * k) + off * g.zx * k, g.ay * (self.vh - Config.DESIGN.Y * k) + (off * g.zy + g.dy) * k)
 end
 -- Children of a group use reference pixels; ax, ay choose which screen edge it sticks to.
 function Layer:group(ax: number, ay: number, z: number?): any
@@ -4784,13 +7236,14 @@ function Layer:group(ax: number, ay: number, z: number?): any
 	f.Size = UDim2.fromOffset(0, 0)
 	f.ZIndex = z or 1
 	f.Parent = self.gui
-	local g = setmetatable({ inst = f, layer = self, kind = "group", ax = ax, ay = ay, zoom = 1, zx = 0, zy = 0 }, Item)
+	local g = setmetatable({ inst = f, layer = self, kind = "group", ax = ax, ay = ay, zoom = 1, zx = 0, zy = 0, dy = 0 }, Item)
 	table.insert(self.groups, g)
 	self:relayout()
 	return g
 end
 function Layer:destroy()
 	self.conn:Disconnect()
+	self.conn2:Disconnect()
 	self.gui:Destroy()
 	table.clear(self.items)
 	table.clear(self.groups)
@@ -4892,7 +7345,30 @@ function Layer:text(parent: any, o: any): any
 	if o.align == "left" then
 		return finish(self, parent, item, { name = o.name, x = o.cx, y = o.cy - size / 2, w = w, h = size, z = o.z, stroke = o.stroke, strokeColor = o.strokeColor, gradient = o.gradient, gradientRotation = o.gradientRotation, rotation = o.rotation })
 	end
+	if o.align == "right" then
+		return finish(self, parent, item, { name = o.name, x = o.cx - w, y = o.cy - size / 2, w = w, h = size, z = o.z, stroke = o.stroke, strokeColor = o.strokeColor, gradient = o.gradient, gradientRotation = o.gradientRotation, rotation = o.rotation })
+	end
 	return finish(self, parent, item, { name = o.name, cx = o.cx, cy = o.cy, w = w, h = size, z = o.z, stroke = o.stroke, strokeColor = o.strokeColor, gradient = o.gradient, gradientRotation = o.gradientRotation, rotation = o.rotation })
+end
+
+-- Window onto a few parts of its own.
+function Layer:viewport(parent: any, o: any): any
+	local v = Instance.new("ViewportFrame")
+	v.BackgroundTransparency = 1
+	v.Ambient = Color3.new(0.78, 0.78, 0.78)
+	v.LightColor = Color3.new(0.5, 0.5, 0.5)
+	v.LightDirection = Vector3.new(-0.4, -1, -0.7)
+	return finish(self, parent, setmetatable({ inst = v, layer = self, kind = "frame" }, Item), o)
+end
+
+-- Invisible area that can be clicked, tapped or picked with a gamepad.
+function Layer:button(parent: any, o: any): any
+	local b = Instance.new("TextButton")
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BackgroundTransparency = 1
+	b.Activated:Connect(o.on)
+	return finish(self, parent, setmetatable({ inst = b, layer = self, kind = "frame" }, Item), { name = o.name, x = o.x, y = o.y, w = o.w, h = o.h, z = o.z or 20 })
 end
 
 -- Heavy outlined lettering with the short dark lower edge.
@@ -4951,7 +7427,7 @@ return Ui
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">Vessel</string>
           <string name="Source"><![CDATA[-- The thrown pot. Same faceted shape for the small item in the hand and the close-up.
@@ -5214,7 +7690,7 @@ return Vessel
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[-- Assembles the static scene.
@@ -5371,7 +7847,7 @@ return World
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">ZoneProps</string>
           <string name="Source"><![CDATA[-- Scenery of each area. Everything is blocks and wedges; layout is seeded, so every visit
@@ -6522,7 +8998,7 @@ return ZoneProps
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">Zones</string>
           <string name="Source"><![CDATA[-- The nineteen areas, in flight order. `to` is the world Z where the area ends. The camera
@@ -6598,37 +9074,494 @@ return Zones
       </Item>
     </Item>
   </Item>
-  <Item class="StarterGui" referent="28">
+  <Item class="ServerScriptService" referent="35">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="36">
+      <Properties>
+        <string name="Name">ThrowServer</string>
+      </Properties>
+      <Item class="ModuleScript" referent="37">
+        <Properties>
+          <string name="Name">Store</string>
+          <string name="Source"><![CDATA[-- Player saves in a DataStore. A save carries the id of the server that is using it, so
+-- somebody who hops servers never has an old copy written over a newer one.
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+
+local Store = {}
+Store.NAME = "ThrowSequence_v1"
+Store.STALE = 180 -- seconds after which a lock nobody refreshes is ignored
+Store.TRIES = 6
+Store.WAIT = 4 -- seconds between tries
+
+local ME = if game.JobId ~= "" then game.JobId else "studio"
+local store: any = nil
+local opened = false
+
+-- nil when there is no DataStore to use: an unpublished place, or Studio without API access.
+local function open(): any
+	if not opened then
+		opened = true
+		local ok, got = pcall(function()
+			return DataStoreService:GetDataStore(Store.NAME)
+		end)
+		if ok then
+			store = got
+		else
+			warn("[Throw] Progress is not saved: " .. tostring(got))
+		end
+	end
+	return store
+end
+local function keyOf(userId: number): string
+	return "p" .. userId
+end
+
+-- Returns the stored table (nil for a new player) and whether this server may save it.
+function Store.load(userId: number, stillHere: () -> boolean): (any, boolean)
+	local s = open()
+	if not s then
+		return nil, false
+	end
+	for try = 1, Store.TRIES do
+		local free, found = false, nil
+		local ok, err = pcall(function()
+			s:UpdateAsync(keyOf(userId), function(old: any)
+				old = if type(old) == "table" then old else {}
+				local lock = old.lock
+				-- on the last try the lock is taken over; the server that held it will notice
+				if lock and lock.id ~= ME and os.time() - lock.t < Store.STALE and try < Store.TRIES then
+					free = false
+					return nil
+				end
+				free = true
+				found = old.data
+				old.lock = { id = ME, t = os.time() }
+				return old
+			end)
+		end)
+		if ok and free then
+			return found, true
+		end
+		if not ok then
+			warn("[Throw] Loading a save failed: " .. tostring(err))
+			if RunService:IsStudio() then
+				break -- API access is switched off; trying again will not help
+			end
+		end
+		if not stillHere() then
+			break
+		end
+		if try < Store.TRIES then
+			task.wait(Store.WAIT)
+		end
+	end
+	return nil, false
+end
+
+-- Writes a save. `leaving` lets go of the lock. Returns "saved", "lost" when another server has
+-- taken the save over, or "failed" when the DataStore did not answer.
+function Store.save(userId: number, data: any, leaving: boolean): string
+	local s = open()
+	if not s then
+		return "failed"
+	end
+	for try = 1, 3 do
+		local mine = false
+		local ok, err = pcall(function()
+			s:UpdateAsync(keyOf(userId), function(old: any)
+				if type(old) == "table" and old.lock and old.lock.id ~= ME then
+					mine = false
+					return nil
+				end
+				mine = true
+				return { data = data, lock = if leaving then nil else { id = ME, t = os.time() } }
+			end)
+		end)
+		if ok then
+			return if mine then "saved" else "lost"
+		end
+		warn("[Throw] Saving failed: " .. tostring(err))
+		if try < 3 then
+			task.wait(try * 2)
+		end
+	end
+	return "failed"
+end
+
+return Store
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="38">
+        <Properties>
+          <string name="Name">ThrowServer</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[-- Everything that must not be left to the player's own computer: what a throw brings, cash,
+-- upgrades, rebirths, saving, and who has which plot on the plaza.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local shared = ReplicatedStorage:WaitForChild("ThrowSequence")
+local Rules = require(shared:WaitForChild("Rules"))
+local HubLayout = require(shared:WaitForChild("HubLayout"))
+local Store = require(script.Parent:WaitForChild("Store"))
+
+local AUTOSAVE = 60
+local rng = Random.new()
+
+---------------------------------------------------------------- remotes and the plaza floor
+local remotes = Instance.new("Folder")
+remotes.Name = "ThrowRemotes"
+local throwRemote = Instance.new("RemoteFunction")
+throwRemote.Name = "Throw"
+throwRemote.Parent = remotes
+local actRemote = Instance.new("RemoteFunction")
+actRemote.Name = "Act"
+actRemote.Parent = remotes
+local stateRemote = Instance.new("RemoteEvent")
+stateRemote.Name = "State"
+stateRemote.Parent = remotes
+
+HubLayout.solids(Workspace)
+
+---------------------------------------------------------------- live players
+local records: { [any]: any } = {}
+local plots: { [number]: any } = {}
+
+local function settle(rec: any)
+	local now = os.clock()
+	Rules.addCash(rec.s, rec.rate * (now - rec.at))
+	rec.at = now
+end
+local function view(rec: any): any
+	local s = rec.s
+	return {
+		cash = s.cash,
+		rate = rec.rate,
+		strength = s.strength,
+		carrots = s.carrots,
+		bought = s.bought,
+		rebirths = s.rebirths,
+		arm = s.arm,
+		luck = s.luck,
+		pens = s.pens,
+		throws = s.throws,
+		counts = s.counts,
+		found = s.found,
+		saving = rec.saving,
+	}
+end
+local function rarest(s: any): string
+	local top = 0
+	for id in s.found do
+		top = math.max(top, Rules.byId[id].odds)
+	end
+	return if top > 0 then "1 in " .. Rules.short(top) else "-"
+end
+-- After any change to creatures or multipliers.
+local function refresh(player: any, rec: any)
+	rec.rate = Rules.income(rec.s)
+	player:SetAttribute("Pens", table.concat(Rules.best(rec.s), ","))
+	player:SetAttribute("Income", rec.rate)
+	rec.board.Rarest.Value = rarest(rec.s)
+	rec.board.Rebirths.Value = rec.s.rebirths
+end
+local function push(player: any, rec: any)
+	rec.board.Cash.Value = Rules.money(rec.s.cash)
+	stateRemote:FireClient(player, view(rec))
+end
+
+local function board(player: any): any
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	local cash = Instance.new("StringValue")
+	cash.Name = "Cash"
+	cash.Value = "$0"
+	cash.Parent = folder
+	local rare = Instance.new("StringValue")
+	rare.Name = "Rarest"
+	rare.Value = "-"
+	rare.Parent = folder
+	local re = Instance.new("IntValue")
+	re.Name = "Rebirths"
+	re.Parent = folder
+	folder.Parent = player
+	return { Cash = cash, Rarest = rare, Rebirths = re }
+end
+
+local function snapshot(rec: any): any
+	settle(rec)
+	local copy = table.clone(rec.s)
+	copy.counts = table.clone(rec.s.counts)
+	copy.found = table.clone(rec.s.found)
+	copy.last = os.time()
+	return copy
+end
+
+local function join(player: any)
+	if records[player] then
+		return
+	end
+	local rec: any = { ready = false, saving = false, rate = 0, at = os.clock(), lastThrow = -100, lastAct = -100, s = Rules.clean(nil), board = board(player) }
+	records[player] = rec
+	for i = 1, #HubLayout.PLOTS do
+		if not plots[i] then
+			plots[i] = player
+			player:SetAttribute("Plot", i)
+			break
+		end
+	end
+	local data, saving = Store.load(player.UserId, function()
+		return player.Parent ~= nil
+	end)
+	if player.Parent == nil or records[player] ~= rec then
+		if saving then
+			Store.save(player.UserId, data, true) -- gone again before it arrived: hand it back unchanged
+		end
+		return
+	end
+	rec.s = Rules.clean(data)
+	rec.saving = saving
+	rec.at = os.clock()
+	rec.savedAt = os.clock()
+	refresh(player, rec)
+	-- half of what the pens would have earned while away
+	if rec.s.last > 0 then
+		local away = math.clamp(os.time() - rec.s.last, 0, Rules.OFFLINE_HOURS * 3600)
+		local earned = rec.rate * away * Rules.OFFLINE_SHARE
+		if away >= 60 and earned >= 1 then
+			Rules.addCash(rec.s, earned)
+			rec.away = earned
+		end
+	end
+	rec.board.Cash.Value = Rules.money(rec.s.cash)
+	rec.ready = true
+end
+
+local writing = 0 -- final saves under way
+local function leave(player: any)
+	local rec = records[player]
+	if not rec then
+		return
+	end
+	records[player] = nil
+	for i, p in plots do
+		if p == player then
+			plots[i] = nil
+		end
+	end
+	if rec.ready and rec.saving then
+		writing += 1
+		local ok = pcall(Store.save, player.UserId, snapshot(rec), true)
+		writing -= 1
+		if not ok then
+			warn("[Throw] The last save of " .. player.Name .. " failed")
+		end
+	end
+end
+
+---------------------------------------------------------------- a throw
+throwRemote.OnServerInvoke = function(player: any, power: any, boost: any): any
+	local rec = records[player]
+	if not rec or not rec.ready then
+		return nil
+	end
+	-- the meter is read on the player's screen, so all that can be checked is its range
+	if type(power) ~= "number" or power ~= power then
+		return nil
+	end
+	local now = os.clock()
+	if now - rec.lastThrow < Rules.THROW_GAP then
+		return nil
+	end
+	rec.lastThrow = now
+	settle(rec)
+	local s = rec.s
+	power = Rules.snap(math.clamp(math.floor(power), 0, 20))
+	local boosted = boost == true and s.carrots > 0
+	if boosted then
+		s.carrots -= 1
+	end
+	local luck = Rules.luck(s, power, boosted)
+	local reach = Rules.reach(s.strength, power)
+	local creature = Rules.roll(luck, rng:NextNumber())
+	local variant = Rules.rollVariant(rng:NextNumber())
+	local key = Rules.key(creature.id, variant.id)
+	local fresh = not s.found[creature.id]
+	s.counts[key] = (s.counts[key] or 0) + 1
+	s.found[creature.id] = true
+	local gain = Rules.gain(s, power)
+	s.strength += gain
+	s.throws += 1
+	local carrot = s.throws % Rules.CARROT_EVERY == 0 and s.carrots < Rules.CARROT_MAX
+	if carrot then
+		s.carrots += 1
+	end
+	refresh(player, rec)
+	push(player, rec)
+	return { id = creature.id, variant = variant.id, luck = luck, reach = reach, gain = gain, boosted = boosted, fresh = fresh, carrot = carrot }
+end
+
+---------------------------------------------------------------- everything else a player can ask for
+local ACTIONS: { [string]: any } = {}
+function ACTIONS.sell(s: any): (boolean, any)
+	local left, n, cash = Rules.spares(s)
+	if n == 0 then
+		return false, "Nothing to sell"
+	end
+	for key, k in left do
+		s.counts[key] -= k
+		if s.counts[key] <= 0 then
+			s.counts[key] = nil
+		end
+	end
+	Rules.addCash(s, cash)
+	return true, "Sold " .. n .. " for " .. Rules.money(cash)
+end
+function ACTIONS.rebirth(s: any): (boolean, any)
+	local price = Rules.rebirthPrice(s)
+	if s.rebirths >= Rules.REBIRTH_MAX then
+		return false, "Highest rebirth reached"
+	end
+	if s.cash < price then
+		return false, "Not enough cash"
+	end
+	s.rebirths += 1
+	s.cash, s.strength, s.arm, s.luck, s.bought = 0, Rules.START_STRENGTH, 0, 0, 0
+	s.carrots = math.min(Rules.CARROT_MAX, s.carrots + 1)
+	return true, "Rebirth " .. s.rebirths .. "!"
+end
+for _, what in { "arm", "luck", "pens", "carrot" } do
+	ACTIONS[what] = function(s: any): (boolean, any)
+		if Rules.maxed(s, what) then
+			return false, "Already at maximum"
+		end
+		local price = Rules.price(s, what)
+		if s.cash < price then
+			return false, "Not enough cash"
+		end
+		s.cash -= price
+		if what == "carrot" then
+			s.carrots += 1
+			s.bought += 1
+		else
+			s[what] += 1
+		end
+		return true, nil
+	end
+end
+
+actRemote.OnServerInvoke = function(player: any, what: any): (any, any)
+	local rec = records[player]
+	if what == "hello" then
+		-- the first call: wait until the save has arrived
+		while player.Parent and not (rec and rec.ready) do
+			task.wait(0.1)
+			rec = records[player]
+		end
+		if not rec then
+			return nil
+		end
+		settle(rec)
+		local away = rec.away
+		rec.away = nil
+		return view(rec), away
+	end
+	local act = if type(what) == "string" then ACTIONS[what] else nil
+	if not act or not rec or not rec.ready then
+		return false, nil
+	end
+	local now = os.clock()
+	if now - rec.lastAct < 0.1 then
+		return false, nil
+	end
+	rec.lastAct = now
+	settle(rec)
+	local ok, message = act(rec.s)
+	if ok then
+		refresh(player, rec)
+		push(player, rec)
+	end
+	return ok, message
+end
+
+remotes.Parent = ReplicatedStorage
+
+---------------------------------------------------------------- coming, going and saving
+Players.PlayerAdded:Connect(join)
+Players.PlayerRemoving:Connect(leave)
+for _, player in Players:GetPlayers() do
+	task.spawn(join, player)
+end
+
+task.spawn(function()
+	while true do
+		task.wait(5)
+		for player, rec in table.clone(records) do
+			if rec.ready then
+				settle(rec)
+				rec.board.Cash.Value = Rules.money(rec.s.cash)
+				if rec.saving and os.clock() - rec.savedAt > AUTOSAVE then
+					rec.savedAt = os.clock()
+					task.spawn(function()
+						if Store.save(player.UserId, snapshot(rec), false) == "lost" then
+							rec.saving = false -- another server owns this save now; leave it alone
+						end
+					end)
+				end
+			end
+		end
+	end
+end)
+
+game:BindToClose(function()
+	for player in table.clone(records) do
+		task.spawn(leave, player)
+	end
+	local start = os.clock()
+	while writing > 0 and os.clock() - start < 25 do
+		task.wait(0.1)
+	end
+end)
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterGui" referent="39">
     <Properties>
       <string name="Name">StarterGui</string>
       <token name="ScreenOrientation">2</token>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="29">
+  <Item class="StarterPlayer" referent="40">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="30">
+    <Item class="StarterPlayerScripts" referent="41">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="31">
+      <Item class="Folder" referent="42">
         <Properties>
           <string name="Name">ThrowClient</string>
         </Properties>
-        <Item class="LocalScript" referent="32">
+        <Item class="LocalScript" referent="43">
           <Properties>
             <string name="Name">ThrowClient</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Director = require(ReplicatedStorage:WaitForChild("ThrowSequence"):WaitForChild("Director"))
-Director.start()
+require(ReplicatedStorage:WaitForChild("ThrowSequence"):WaitForChild("Game")).start()
 ]]></string>
           </Properties>
         </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="33">
+  <Item class="Workspace" referent="44">
     <Properties>
       <string name="Name">Workspace</string>
       <BinaryString name="AttributesSerialize">AQAAAAwAAABUaHJvd1ByZXZpZXcDAA==</BinaryString>

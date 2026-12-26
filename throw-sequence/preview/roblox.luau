@@ -576,6 +576,8 @@ local function absRect(self) -- AbsolutePosition / AbsoluteSize, ignoring rotati
 	if self._isa.LayerCollector then
 		local vp = R.camera._p.ViewportSize
 		if self._c == "SurfaceGui" then local c = self.CanvasSize return 0, 0, c.X, c.Y end
+		local s = R.safe -- left, top, right, bottom
+		if s and self._c == "ScreenGui" and self.ScreenInsets ~= Enum.ScreenInsets.None then return s[1], s[2], vp.X - s[1] - s[3], vp.Y - s[2] - s[4] end
 		return 0, 0, vp.X, vp.Y
 	end
 	local px, py, pw, ph = 0, 0, 0, 0
@@ -1195,7 +1197,14 @@ function api.resize(w, h)
 	camera._p.ViewportSize = Vector2.new(w, h)
 	dirty[camera] = true
 	propChanged(camera, "ViewportSize")
+	for _, g in playerGui._ch do if g._c == "ScreenGui" then propChanged(g, "AbsoluteSize") end end
 end
+-- A notch or rounded corners: the engine keeps ScreenGuis out of them.
+function api.insets(l, t, r, b)
+	R.safe = { l, t, r, b }
+	api.resize(camera.ViewportSize.X, camera.ViewportSize.Y)
+end
+function api.touch(v) game:GetService("UserInputService")._p.TouchEnabled = v end
 -- The button on top at a point of the screen.
 local function buttonAt(x, y)
 	local best
@@ -1287,7 +1296,7 @@ end
 local GUIPROPS = {
 	"AnchorPoint", "Position", "Size", "Rotation", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "ZIndex", "ClipsDescendants", "LayoutOrder",
 	"Text", "TextColor3", "TextTransparency", "TextSize", "Font", "TextXAlignment", "TextYAlignment", "TextStrokeTransparency", "GroupTransparency", "GroupColor3",
-	"CornerRadius", "Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "BorderStrokePosition", "Enabled", "Offset", "DisplayOrder", "CanvasSize", "Face", "Adornee", "AlwaysOnTop", "LightInfluence", "StudsOffset", "StudsOffsetWorldSpace", "TextScaled", "MaxDistance", "Ambient", "LightColor", "LightDirection",
+	"CornerRadius", "Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "BorderStrokePosition", "Enabled", "Offset", "DisplayOrder", "CanvasSize", "Face", "Adornee", "AlwaysOnTop", "LightInfluence", "StudsOffset", "StudsOffsetWorldSpace", "TextScaled", "MaxDistance", "ScreenInsets", "Ambient", "LightColor", "LightDirection",
 }
 local function enc(v)
 	local t = typeOf(v)

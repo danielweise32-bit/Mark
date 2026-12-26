@@ -37,8 +37,8 @@ local function chunky(L: any, parent: any, x: number, y: number, w: number, h: n
 	return b
 end
 
-function Hud.new(playerGui: any, on: any)
-	local self = setmetatable({ on = on, cash = 0, rate = 0, windows = {}, toasts = {} }, Hud)
+function Hud.new(playerGui: any, touch: boolean, on: any)
+	local self = setmetatable({ on = on, touch = touch, cash = 0, rate = 0, windows = {}, toasts = {} }, Hud)
 	local L = Ui.layer(playerGui, "ThrowGame", 11)
 	self.layer = L
 
@@ -52,6 +52,7 @@ function Hud.new(playerGui: any, on: any)
 
 	------------------------------------------------------------ menu
 	local mr = L:group(1, 0.5, 2)
+	self.side = mr
 	self.menu = {}
 	for i, q in { { "shop", "SHOP", "basket", BLUE }, { "creatures", "CREATURES", "paw", GREEN }, { "rebirth", "REBIRTH", "rebirth", PURPLE }, { "place", "PLAZA", "flag", GOLD } } do
 		local x, y = 1160, 262 + (i - 1) * 94
@@ -341,6 +342,7 @@ function Hud:setMode(mode: string)
 		return
 	end
 	local hub = mode == "hub"
+	self.side:shift(if hub and self.touch then -130 else 0) -- clear of the jump button
 	self.menu.place.label:setText(if hub then "THROW" else "PLAZA")
 	self.menu.place.art:show(not hub)
 	self.artThrow:show(hub)

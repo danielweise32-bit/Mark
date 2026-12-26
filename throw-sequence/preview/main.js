@@ -30,6 +30,8 @@ async function boot() {
     async read(n) { const v = await api.read(n); return Array.isArray(v) ? v[0] : v; },
     async resize(W, H, D = 1) { r.resize(W, H, D); await api.resize(W, H); },
   });
+  if (q.get('safe')) { r.safe = q.get('safe').split(',').map(Number); await api.insets(...r.safe); }
+  if (q.get('touch') ?? matchMedia('(pointer: coarse)').matches) await api.touch(true);
   await P.step(1 / 60);
   window.previewReady = true;
   if (q.get('manual')) return;

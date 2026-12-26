@@ -12,7 +12,7 @@ const page = path.join(path.dirname(fileURLToPath(import.meta.url)), '../dist/in
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }); let errs = 0;
 p.on('console', (m) => { if (/GL Driver/.test(m.text())) return; if (m.type() === 'error') errs++; console.log(m.text().slice(0, 700)); }); p.on('pageerror', (e) => { errs++; console.log('PAGEERR', e.message.slice(0, 700)); });
-await p.goto('file://' + page + `?manual=1&seed=${process.env.SEED ?? 5}&w=${w}&h=${h}&dpr=${dpr}`);
+await p.goto('file://' + page + `?manual=1&seed=${process.env.SEED ?? 5}&w=${w}&h=${h}&dpr=${dpr}${process.env.PAGE_ARGS ?? ''}`);
 await p.waitForFunction('window.previewReady || window.previewErrors?.length', null, { timeout: 60000, polling: 100 });
 const run = (s) => p.evaluate((s) => preview.run(s, 1 / 30), s), one = (v) => (Array.isArray(v) ? v[0] : v);
 for (const st of steps) {

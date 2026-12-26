@@ -1,15 +1,28 @@
 // Plays the rules without any graphics, as a sensible player would, to see how the pace feels.
-//   node tools/economy.mjs [players] [hours]
+//   node tools/economy.mjs [players] [hours] [seed]
+// Prints when half of all players have got there, the fastest one, and how many get there at all.
 import { boot, errors } from './run.mjs';
-const [, , players = '40', hours = '12'] = process.argv;
+const [, , players = '40', hours = '12', seed = '1'] = process.argv;
 const LUAU = `
-return function(players, hours)
+-- Wichmann-Hill: the generator of the preview is too crude for odds of one in millions
+local function generator(seed)
+	local a, b, c = seed * 171 % 30268 + 1, seed * 7919 % 30306 + 1, seed * 104729 % 30322 + 1
+	local g = {}
+	function g:NextNumber()
+		a, b, c = a * 171 % 30269, b * 172 % 30307, c * 170 % 30323
+		return (a / 30269 + b / 30307 + c / 30323) % 1
+	end
+	function g:NextInteger(lo, hi) return lo + math.floor(self:NextNumber() * (hi - lo + 1)) end
+	for _ = 1, 20 do g:NextNumber() end
+	return g
+end
+return function(players, hours, seed)
 	local Rules = R.requirerFor("client")(game:GetService("ReplicatedStorage").ThrowSequence.Rules)
 	local marks = {}
 	local function mark(name, t) marks[name] = marks[name] or {} table.insert(marks[name], t) end
 	local final = { throws = 0, strength = 0, rebirths = 0 }
 	for p = 1, players do
-		local rng = Random.new(p * 77)
+		local rng = generator(seed * 1000 + p)
 		local s = Rules.clean(nil)
 		local t, seen = 0, {}
 		while t < hours * 3600 do
@@ -60,9 +73,20 @@ return function(players, hours)
 		final.rebirths += s.rebirths / players
 	end
 	local rows = {}
+	do -- the odds themselves
+		local rng, n, worst = generator(seed * 1000 + 999), 400000, 0
+		local luck = 40
+		local got = {}
+		for _ = 1, n do local c = Rules.roll(luck, rng:NextNumber()) got[c.index] = (got[c.index] or 0) + 1 end
+		for _, c in Rules.CREATURES do
+			local e = Rules.chance(c, luck) * n
+			if e > 20 then worst = math.max(worst, math.abs((got[c.index] or 0) - e) / math.sqrt(e)) end
+		end
+		table.insert(rows, { -1, string.format("odds at %dx luck: worst creature is %.1f standard deviations off", luck, worst) })
+	end
 	for name, list in marks do
 		table.sort(list)
-		table.insert(rows, { list[math.ceil(#list / 2)], string.format("%8.1f min (fastest %6.1f)  %3d%%  %s", list[math.ceil(#list / 2)] / 60, list[1] / 60, #list / players * 100, name) })
+		table.insert(rows, { list[math.ceil(players / 2)] or 1e9 + list[1], string.format("%s min (fastest %6.1f)  %3d%%  %s", if list[math.ceil(players / 2)] then string.format("%8.1f", list[math.ceil(players / 2)] / 60) else "       -", list[1] / 60, #list / players * 100, name) })
 	end
 	table.sort(rows, function(a, b) return a[1] < b[1] end)
 	local out = {}
@@ -71,4 +95,5 @@ return function(players, hours)
 	return table.concat(out, "\\n")
 end`;
 const api = await boot({}, LUAU);
-const r = await api.test(+players, +hours); console.log(Array.isArray(r) ? r[0] : r); process.exit(errors() ? 1 : 0);
+const r = await api.test(+players, +hours, +seed); 
+console.log(Array.isArray(r) ? r[0] : r); process.exit(errors() ? 1 : 0);
