@@ -1,10 +1,7 @@
 -- Runs the sequence: waits on the aiming screen, then plays one throw from start to finish
 -- on a frame clock that begins at the click, and goes back to aiming.
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local S = script.Parent
 local Config = require(S.Config)
@@ -20,11 +17,14 @@ local FlightHud = require(S.FlightHud)
 local RevealHud = require(S.RevealHud)
 local Fx = require(S.Fx)
 local Timeline = require(S.Timeline)
+local Rules = require(S.Rules)
+local Zones = require(S.Zones)
+local Beasts = require(S.Beasts)
+local Sounds = require(S.Sounds)
 
 local hex = Color3.fromHex
 local V = Vector3.new
 local curve = Timeline.curve
-local Director = {}
 
 local HIDDEN = CFrame.new(0, -5000, 0)
 local FOCAL = Config.DESIGN.Y / 2 / math.tan(math.rad(Config.OPENING_FOV) / 2)
@@ -131,6 +131,23 @@ local function flightCamera(f: number): CFrame
 	return CFrame.new(Config.LANE_X, Timeline.CAMERA_Y(f), Timeline.CAMERA_Z(f)) * CFrame.Angles(-pitch, 0, 0)
 end
 
+-- A throw that falls short follows the recorded flight up to frame `at`, then comes down over
+-- `n` frames to where its camera stops, and carries on with the recorded landing from there.
+-- Returns nil for a throw that goes all the way.
+local LANDED = 289
+local function planFlight(stop: number): any
+	if stop < Rules.FAR + 340 then
+		return nil
+	end
+	local room = Timeline.CAMERA_Z(114.5) - stop
+	local at = math.clamp(Rules.frameAt(stop + math.min(1400, room * 0.85)), 114.5, 262)
+	local z0 = Timeline.CAMERA_Z(at)
+	local v0 = Timeline.CAMERA_Z(at + 0.5) - Timeline.CAMERA_Z(at - 0.5)
+	local n = math.clamp(1.7 * (stop - z0) / v0, 14, 30)
+	local mean = (stop - z0) / n
+	return { at = at, n = n, z0 = z0, z1 = stop, v0 = math.max(v0, 2.6 * mean), v1 = math.max(-8, mean), y0 = Timeline.CAMERA_Y(at), h0 = Timeline.HORIZON(at), skip = LANDED - n - at, shift = stop - Rules.FAR }
+end
+
 local function smooth(f: number, a: number, b: number): number
 	local t = math.clamp((f - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
@@ -195,7 +212,10 @@ function Show.new(playerGui: any, touch: boolean)
 	for i = 1, 3 do
 		self.pool[i] = Kit.cylinder(self.root, HIDDEN, 0.02, 1, hex("FFFFFF"), Enum.Material.Neon, 1)
 	end
+	-- the same container at the size it has on the lane, for reveals where the item came down
+	self.item = Vessel.newCloseUp(self.root, 3, "FieldItem")
 	self.world = World.new(self.root, touch)
+	self.land = LAND
 	self:aim()
 	return self
 end
@@ -205,7 +225,7 @@ function Show:aim()
 	self.mode, self.clock = "aim", 0
 	Workspace:SetAttribute("ThrowState", "aim")
 	self.hud:reset()
-	self.flightHud:show(false)
+	self.flightHud:reset()
 	self.reveal:reset()
 	self.fx:clear()
 	self.avatar:setVisible(true)
@@ -225,11 +245,27 @@ function Show:aim()
 	self:splashAt(0, 0)
 	self.sky:setHaze(OPENING_HAZE)
 	self.sky:setClouds(true)
-	self.stage = nil
+	self.item:setVisible(false)
+	if self.beast then
+		self.beast:destroy()
+	end
+	self.beast, self.field, self.plan, self.track, self.held = nil, nil, nil, nil, nil
+	self.land = LAND
 	self.last = 0
 	self:tone(0, 0, Color3.new(1, 1, 1))
 	self.camera.FieldOfView = Config.OPENING_FOV
 	self.camera.CFrame = Config.OPENING_CAMERA
+end
+-- While the player is on the plaza: the aiming screen steps aside.
+function Show:rest(v: boolean)
+	if v then
+		self:aim()
+		self.hud:hideAll()
+		self.sky:setClouds(false)
+		self.sky:setHaze(0.35)
+	else
+		self:aim()
+	end
 end
 -- Soft glow of the item, 0 to 1.
 function Show:light(a: number, color: Color3?, p: Vector3?)
@@ -248,7 +284,7 @@ function Show:splashAt(radius: number, a: number)
 		local r = math.max(0.1, radius * (1.12 - 0.12 * i))
 		d.Transparency = 1 - a * ({ 0.1, 0.07, 0.06, 0.06 })[i]
 		d.Size = V(0.06, r * 2, r * 2)
-		d.CFrame = CFrame.new(LAND + V(0, 0.08 + i * 0.03, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		d.CFrame = CFrame.new(self.land + V(0, 0.08 + i * 0.03, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	end
 end
 function Show:tone(saturation: number, contrast: number, tint: Color3)
@@ -257,19 +293,31 @@ function Show:tone(saturation: number, contrast: number, tint: Color3)
 	self.grade.TintColor = tint
 end
 
-function Show:throw()
+-- The throw in the recording.
+Show.REFERENCE = { power = 20, grade = "PERFECT!", gain = "+20 POWER", boost = true, after = "0", stop = Rules.FAR, result = Rules.REFERENCE }
+
+-- Meter value right now.
+function Show:value(): number
+	return OpeningHud.valueAt(self.held or Timeline.sweep(self.clock))
+end
+-- Stops the marker where it is, for a click that comes before the far areas are built.
+function Show:hold()
+	self.held = self.held or Timeline.sweep(self.clock)
+	self.world.hurry = true
+end
+-- Starts a throw. `plan`: power 0-20, grade, gain, boost, after (carrots left), stop (world Z
+-- where the camera comes to rest) and result, which may also be filled in while it flies.
+function Show:throw(plan: any)
 	if self.mode ~= "aim" then
 		return
 	end
-	if not self.world.ready then
-		self.world.hurry = true
-		self.queued = true -- still building the far end of the trench; go as soon as it stands
-		return
-	end
-	self.queued = false
+	self.plan = plan
+	self.track = planFlight(plan.stop)
+	self.land = LAND + V(0, 0, if self.track then self.track.shift else 0)
 	self.mode = "throw"
 	Workspace:SetAttribute("ThrowState", "throw")
-	self.markerFrom = Timeline.sweep(self.clock)
+	self.markerFrom = self.held or Timeline.sweep(self.clock)
+	self.held = nil
 	self.clock = 0
 	self.last = Timeline.CLICK - 0.001
 	self.fx.rng = Random.new(4242)
@@ -279,12 +327,12 @@ end
 ---------------------------------------------------------------- aiming
 function Show:stepAim(dt: number)
 	self.clock += dt
-	local y = Timeline.sweep(self.clock)
+	local y = self.held or Timeline.sweep(self.clock)
 	self.hud:setMarker(y, "+" .. OpeningHud.valueAt(y))
 	self.avatar:twinkle(self.clock, true)
-	if self.queued and self.world.ready then
-		self:throw()
-	end
+	-- set every frame: a character that spawns moves the camera to itself
+	self.camera.FieldOfView = Config.OPENING_FOV
+	self.camera.CFrame = Config.OPENING_CAMERA
 end
 
 ---------------------------------------------------------------- one-off cues
@@ -312,19 +360,20 @@ local GOLD, LIME = hex("FFD23A"), hex("8CF04A")
 
 ---------------------------------------------------------------- frames 30-121: the throw
 function Show:throwPart(f: number)
-	local hud, fx, avatar = self.hud, self.fx, self.avatar
-	-- the pill snaps up to a perfect +20 however the click was timed
+	local hud, fx, avatar, plan = self.hud, self.fx, self.avatar, self.plan
+	-- a perfect throw snaps the pill to the very top; any other settles on its number
+	local rest = if plan.power >= 20 then 121 else OpeningHud.ZERO_Y - (OpeningHud.ZERO_Y - OpeningHud.TOP_Y) * plan.power / 20
 	local u = math.clamp((f - 30) / 13.5, 0, 1)
-	local y = self.markerFrom + (121 - self.markerFrom) * (1 - (1 - u) ^ 5)
-	hud:setMarker(y, "+20")
+	local y = self.markerFrom + (rest - self.markerFrom) * (1 - (1 - u) ^ 5)
+	hud:setMarker(y, "+" .. plan.power)
 
 	self:cue(f, 30.5, function()
-		hud.carrots:setText("0")
+		hud.carrots:setText(plan.after)
 		avatar.item:setRainbow(0)
 	end)
 	local rng = fx.rng
 	-- clovers boil up round the avatar and drift apart
-	self:during(f, 31, 40, 0.32, function(i)
+	self:during(f, 31, 40, 6.4 / math.max(plan.power, 5), function(i)
 		local a = rng:NextNumber(-math.pi, 0) * 0.98 - 0.03
 		local speed = rng:NextNumber(800, 3300)
 		fx:clover({ x = 580 + rng:NextNumber(-150, 210), y = 640 + rng:NextNumber(-90, 60), vx = math.cos(a) * speed * 1.15, vy = math.sin(a) * speed * 0.8, drag = 4.4, g = 40, rot = rng:NextNumber(-40, 40), spin = rng:NextNumber(-50, 50), size = rng:NextNumber(48, 84) + 76 * rng:NextNumber(0, 1) ^ 2, life = rng:NextNumber(0.6, 1.25), grow = 0.08, out = 0.3 }, true)
@@ -347,26 +396,30 @@ function Show:throwPart(f: number)
 	local surge = if f < 42 then pulse(f, 39, 99, 0.7) else 1 - smooth(f, 42, 53)
 	self.glow.Transparency = 1 - 0.62 * smooth(f, 30.2, 31.6) * (1 - 0.6 * smooth(f, 54, 80)) * (1 - smooth(f, 114, 118))
 	self:tone(0, 0, Color3.new(1, 1, 1))
-	fx:flash(if f < 58 then hex("FFC53C") else hex("4CF06A"), if f < 58 then 0.3 * surge else 0.4 * pulse(f, 60, 9, 1.4))
+	fx:flash(if f < 58 then hex("FFC53C") else hex("4CF06A"), if f < 58 then 0.3 * surge else 0.02 * plan.power * pulse(f, 60, 9, 1.4))
 	hud:setGlow(0.5 * smooth(f, 30.5, 34) * (1 - smooth(f, 86, 89)), if f < 61 then hex("FFE27A") else hex("C8F48A"))
 	if f < 59.5 then
 		hud:setPromptTint(smooth(f, 30.5, 33))
 	end
-	hud:setPlaqueDim(smooth(f, 30, 31.5))
-	self:cue(f, 39.6, function()
-		hud.plaque:show(false)
-	end)
-	self:cue(f, 45.4, function()
-		hud.spent:show(true)
-	end)
-	if f < 39.6 then
+	hud:setPlaqueDim(if plan.boost then smooth(f, 30, 31.5) else 1)
+	if plan.boost then
+		self:cue(f, 39.6, function()
+			hud.plaque:show(false)
+		end)
+		self:cue(f, 45.4, function()
+			hud.spent:show(true)
+		end)
+	end
+	if not plan.boost then
+		hud:setPlaquePop(1)
+	elseif f < 39.6 then
 		hud:setPlaquePop(1 + 0.24 * pulse(f, 32, 4, 2) - 0.07 * smooth(f, 35, 38))
 	elseif f < 60 then
 		hud:setPlaquePop(0.5 + 0.52 * smooth(f, 45.6, 49.6) - 0.02 * smooth(f, 51, 55))
 	end
 
 	self:cue(f, 59.5, function()
-		hud:perfect()
+		hud:verdict(plan.grade, plan.gain)
 	end)
 	if f >= 59.5 then
 		local t = math.clamp((f - 59.8) / 5.5, 0, 1)
@@ -446,9 +499,35 @@ function Show:throwPart(f: number)
 end
 
 ---------------------------------------------------------------- flight
+local function areaAt(z: number): number
+	for i, d in Zones do
+		if z > d.to then
+			return i
+		end
+	end
+	return #Zones
+end
+function Show:cameraAt(f: number): CFrame
+	local t = self.track
+	if not t or f < LANDED - t.n then
+		return flightCamera(f)
+	end
+	local z, y, horizon = 0, Timeline.CAMERA_Y(f), Timeline.HORIZON(f)
+	if f >= LANDED then
+		z = Timeline.CAMERA_Z(f) + t.shift
+	else
+		local u = 1 - (LANDED - f) / t.n
+		local a, b = u * u, u * u * u
+		z = (2 * b - 3 * a + 1) * t.z0 + (b - 2 * a + u) * t.n * t.v0 + (3 * a - 2 * b) * t.z1 + (b - a) * t.n * t.v1
+		local w = smooth(u, 0, 0.75)
+		y = t.y0 + (y - t.y0) * w
+		horizon = t.h0 + (horizon - t.h0) * w
+	end
+	return CFrame.new(Config.LANE_X, y, z) * CFrame.Angles(-math.atan((357 - horizon) / FOCAL), 0, 0)
+end
 -- Where the projectile sits: dead centre of the picture, THROW_RANGE ahead.
 function Show:flightPoint(f: number): Vector3
-	local cf = flightCamera(f)
+	local cf = self:cameraAt(f)
 	return (cf * CFrame.new(0.65, -0.55, -THROW_RANGE)).Position
 end
 -- `facing`: turn the open end towards this point, as when it swings round in the hand.
@@ -466,7 +545,9 @@ function Show:showProjectile(p: Vector3, f: number, glow: number, facing: Vector
 end
 
 function Show:flightPart(f: number)
-	local cf = flightCamera(f)
+	local cf = self:cameraAt(f)
+	local short = self.track ~= nil and f >= LANDED - self.track.n
+	local eq = if short then Rules.frameAt(cf.Position.Z) else f
 	if f >= 114 then
 		self.camera.CFrame = cf
 		-- the picture warms and flattens for a moment as the item comes down
@@ -475,10 +556,14 @@ function Show:flightPart(f: number)
 	end
 	self.flightHud:show(f >= 108.6 and f < 339)
 	if f >= 108.6 and f < 339 then
-		self.flightHud:update(math.min(f, 320))
+		if short then
+			self.flightHud:update(math.min(f, 320), math.min(eq, LANDED), areaAt(if f < 285 then cf.Position.Z - THROW_RANGE else self.land.Z))
+		else
+			self.flightHud:update(math.min(f, 320))
+		end
 	end
 	-- the eclipse hangs over the end of the lane, always drawn in front of the haze
-	if f >= 236 then
+	if eq >= 236 then
 		local at = V(Config.LANE_X, Config.FLOOR_Y + 253, Config.LANE_END - 20)
 		local eye = self.camera.CFrame.Position
 		local d = at - eye
@@ -487,7 +572,7 @@ function Show:flightPart(f: number)
 		self.eclipse:place(CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, f * 0.004), 135 * k)
 	end
 	if f >= 114 and f < 290 then
-		local p = self:flightPoint(f):Lerp(LAND + V(0, 1.3, 0), smooth(f, 285.5, 290))
+		local p = self:flightPoint(f):Lerp(self.land + V(0, 1.3, 0), smooth(f, 285.5, 290))
 		self:showProjectile(p, f, 0)
 	end
 	if f >= 114.5 and f < 296 then
@@ -497,7 +582,7 @@ function Show:flightPart(f: number)
 		if f > 287.5 then
 			-- it falls behind the item and what is left of it blows away
 			local ray = cf:VectorToWorldSpace(V(0, (357 - TRAIL_TOP(f)) / FOCAL, -1))
-			local floor = LAND.Y + 1.2
+			local floor = self.land.Y + 1.2
 			head = head:Lerp(cf.Position + ray * ((floor - cf.Y) / ray.Y), smooth(f, 287.5, 289))
 			width = 2 * (1 - 0.85 * smooth(f, 292, 295))
 			tail = tail:Lerp(head, 0.55 * smooth(f, 294, 296))
@@ -508,8 +593,12 @@ function Show:flightPart(f: number)
 	self:cue(f, 297, function()
 		self.trail:hide()
 	end)
+	self:cue(f, 290, function()
+		Sounds.play("land")
+	end)
 
-	if f > 292 then
+	local finale = self.plan.result ~= nil and self.plan.result.id == "aurochs"
+	if f > 292 and finale then
 		-- take the far-off model of the kingdom part of the way into the haze before it is seen
 		self.world:fadeKingdom(0.5 * smooth(f, 292, 332))
 	end
@@ -520,14 +609,14 @@ function Show:flightPart(f: number)
 	if f >= 290 then
 		local parts, cfs = {}, {}
 		local hop = 1.6 * math.max(0, math.sin(math.clamp((f - 290) / 7, 0, 1) * math.pi))
-		local at = LAND + V(0, hop, 0)
+		local at = self.land + V(0, hop, 0)
 		self.projectile:place(CFrame.new(at) * CFrame.Angles(0, 0.4 + 2.4 * (1 - smooth(f, 290, 300)), 0), parts, cfs)
 		Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		self.projectile:setRainbow(f * 0.03)
 		self:light(1 - 0.5 * smooth(f, 300, 326), hex("FFF2C4"), at + V(0, 0.8, 0))
 		self:splashAt(SPLASH(f), 1 - smooth(f, 295, 315))
 		fx:flash(hex("FFF8C8"), 0.2 * pulse(f, 294, 12, 3))
-		if f >= 328 then
+		if f >= 328 and finale then
 			fx:fade(smooth(f, 329.5, 338.5))
 		end
 	end
@@ -544,7 +633,6 @@ end
 ---------------------------------------------------------------- frames 339-754: the reveal
 function Show:revealPart(f: number)
 	local fx, reveal, world = self.fx, self.reveal, self.world
-	local rng = fx.rng
 	reveal:show(true)
 	reveal:update(f)
 	self:cue(f, 339, function()
@@ -555,6 +643,7 @@ function Show:revealPart(f: number)
 		self.sky:setClouds(false)
 		self.eclipse:setWarm(true)
 		self.eclipse:place(world:eclipseCFrame(), 232 * Config.MODEL_SCALE)
+		reveal:setResult(self.plan.result)
 	end)
 	self:cue(f, 489, function()
 		world:resetFade()
@@ -598,7 +687,15 @@ function Show:revealPart(f: number)
 		world:fadeKingdom(smooth(f, 560, 626))
 	end
 	self:tone(0.05, 0, Color3.new(1, 1, 1))
+	self:revealScreen(f, 1, 1)
+end
 
+-- Tint, flashes, rays and everything that flies across the picture. `strong` scales the
+-- colour that closes in from the edges, `lavish` (0-1) how much is thrown about.
+function Show:revealScreen(f: number, strong: number, lavish: number)
+	local fx = self.fx
+	local rng = fx.rng
+	local field = self.field ~= nil
 	------------------------------------------------ screen colour
 	local dark = 0
 	if f < 340 then
@@ -608,7 +705,7 @@ function Show:revealPart(f: number)
 	elseif f > 486 and f < 500 then
 		dark = if f < 489.6 then smooth(f, 486.8, 488.6) else 1 - smooth(f, 489.2, 495)
 	end
-	fx:fade(dark, hex("08070A"))
+	fx:fade(if field then 0 else dark, hex("08070A"))
 	local tint, amount, inner = hex("B43A76"), 0.82 + 0.08 * math.sin(f * 0.11), 0.3
 	local flash, strength = hex("FFB27A"), 0.36 * pulse(f, 443, 7)
 	if f >= 461 then
@@ -643,19 +740,19 @@ function Show:revealPart(f: number)
 		amount, inner = 0.75 - 0.3 * smooth(f, 690, 702), 0.42
 		flash, strength = hex("F2ECCC"), 0.84 * pulse(f, 680, 17)
 	end
-	fx:setVignette(tint, amount, inner)
-	fx:flash(flash, math.max(strength, 0))
+	fx:setVignette(tint, amount * strong, inner)
+	fx:flash(flash, math.max(strength, 0) * (0.5 + 0.5 * strong))
 
 	local hue = Timeline.HUE(f)
-	if f >= 473 then
+	if f >= 473 and (not field or lavish > 0.3) then
 		local base = if f < 547 then 0.42 else hue - 0.15
 		local rise = pulse(f, 473, 4000, 1)
-		fx:setRays(Color3.fromHSV(base % 1, 0.5, 1), (if f < 547 then 0.62 else 0.8) * rise, if f < 547 then 170 elseif f < 680 then 250 + 22 * math.sin(f * 0.1) else 330 + 20 * math.sin(f * 0.1), 120)
+		fx:setRays(Color3.fromHSV(base % 1, 0.5, 1), (if f < 547 then 0.62 else 0.8) * rise * (if field then 0.6 else 1), if f < 547 then 170 elseif f < 680 then 250 + 22 * math.sin(f * 0.1) else 330 + 20 * math.sin(f * 0.1), 120)
 	end
 
 	------------------------------------------------ bursts
 	local function rainPaper(n: number)
-		fx:confetti(n, function()
+		fx:confetti(math.ceil(n * lavish), function()
 			return { x = 640 + rng:NextNumber(-90, 90), y = 120 + rng:NextNumber(-30, 30), vx = rng:NextNumber(-170, 170), vy = rng:NextNumber(-160, 60), g = 420, drag = 0.5, rot = rng:NextNumber(0, 180), spin = rng:NextNumber(-420, 420), size = rng:NextNumber(6, 10), aspect = rng:NextNumber(0.6, 1), flutter = 10, life = rng:NextNumber(0.8, 1.7), out = 0.3 }
 		end)
 	end
@@ -672,6 +769,15 @@ function Show:revealPart(f: number)
 			fx:ring(hex(q[2]), 26, 660, 0.24, 6, 357, 0.95)
 		end)
 	end
+	-- one note per heading, each a little higher
+	for i, at in { 443, 461, 473, 547, 590, 631 } do
+		self:cue(f, at, function()
+			Sounds.play("count", 0.8 + i * 0.12)
+		end)
+	end
+	self:cue(f, 680, function()
+		Sounds.play("win")
+	end)
 	self:cue(f, 443, function()
 		dots(16, hex("F2A03C"), hex("E8B84A"))
 	end)
@@ -718,7 +824,7 @@ function Show:revealPart(f: number)
 		rainPaper(46)
 	end)
 	-- paper cannons from both lower corners
-	for _, at in { 680, 698, 716 } do
+	for _, at in if lavish > 0.3 then { 680, 698, 716 } else {} do
 		self:cue(f, at, function()
 			for s = -1, 1, 2 do
 				fx:confetti(16, function()
@@ -727,18 +833,127 @@ function Show:revealPart(f: number)
 			end
 		end)
 	end
+	if lavish < 0.5 then
+		return
+	end
 	self:during(f, 561, 742, 3.4, function()
 		fx:clover({ x = rng:NextNumber(-10, 1290), y = -50, vx = rng:NextNumber(-25, 25), vy = rng:NextNumber(150, 330), rot = rng:NextNumber(-60, 60), spin = rng:NextNumber(-55, 55), size = rng:NextNumber(34, 66), life = 5, grow = 0.01 })
 	end)
+	if lavish < 1 then
+		return
+	end
 	self:during(f, 698, 742, 3.1, function()
 		fx:gem({ x = rng:NextNumber(20, 1260), y = -50, vx = rng:NextNumber(-20, 20), vy = rng:NextNumber(150, 300), rot = rng:NextNumber(-40, 40), spin = rng:NextNumber(-90, 90), size = rng:NextNumber(38, 62), life = 5, grow = 0.01 })
 	end)
 end
 
+---------------------------------------------------------------- the reveal where the item landed
+-- Any creature but the last one: the container rocks on the lane while the counter climbs as
+-- far as this creature's odds, then it bursts open and the creature stands there.
+local FIELD_FROM = 362 -- where in the recording's count this one starts
+local HOLD = 78 -- frames the result stays up
+
+function Show:startField()
+	local r = self.plan.result
+	self.field = { t = 0, count = 26 + 34 * math.log10(r.odds), cap = math.max(FIELD_FROM + 4, Timeline.oddsFrame(r.odds)), from = self.camera.CFrame, lavish = math.clamp(math.log10(r.odds) / 4, 0.12, 0.95) }
+	self.reveal:setResult(r, self.field.cap, FIELD_FROM)
+	self.last = FIELD_FROM - 0.001
+	self.projectile:setVisible(false)
+	self.item:setVisible(true)
+	self.trail:hide()
+	self.eclipse:hide()
+	self:splashAt(0, 0)
+	self:light(0)
+	self.flightHud:show(false)
+	self:tone(0, 0, Color3.new(1, 1, 1))
+	self.beast = Beasts.new(r.id, r.variant, self.root)
+	self.beast:place(HIDDEN, 1)
+end
+
+function Show:stepField(dt: number)
+	local q = self.field
+	q.t += dt * Timeline.FPS
+	local out = q.t - q.count -- frames since the creature came out
+	local f = if out < 0 then FIELD_FROM + (q.cap - FIELD_FROM) * q.t / q.count else 680 + out
+	if out >= HOLD then
+		self:aim()
+		self.returned = true
+		return
+	end
+	if f >= 680 and self.last < 680 then
+		self.last = 679.99 -- the count stopped early; nothing of the rest is made up for
+		self.item:setVisible(false)
+	end
+	self.reveal:show(true)
+	self.reveal:update(f)
+	self:revealScreen(f, 0.55, q.lavish)
+
+	-- camera: from behind the landing into a slow turn round the container, and back a little
+	-- when the creature appears
+	local a = 0.62 - 0.5 * smooth(q.t, 0, q.count + 30)
+	local wide = if out < 0 then 0 else 1 - (1 - math.clamp(out / 9, 0, 1)) ^ 3
+	-- far enough back that the creature stands between the odds and its name
+	local size = self.beast.height
+	local far = math.max(size * 2.45, self.beast.width * 1.3) + 1.2
+	local d = 9.2 - 1.8 * smooth(q.t, 14, q.count) + (far - 7.4) * wide
+	local target = self.land + V(0, 1.1 + (far * (if self.plan.result.variant == "normal" then 0.2 else 0.17) - 1.1) * wide, 0)
+	local eye = target + V(math.sin(a) * d, 2.6 + (far * 0.1 - 2.6) * wide, math.cos(a) * d)
+	local cf = CFrame.lookAt(eye, target)
+	self.camera.CFrame = q.from:Lerp(cf, smooth(q.t, 0, 17))
+
+	local parts, cfs = {}, {}
+	if out < 0 then
+		-- it rocks harder the longer the count goes on
+		local u = q.t / q.count
+		local shake = 0.05 + 0.16 * u * u
+		local hop = 0.5 * u * math.max(0, math.sin(q.t * 0.55))
+		local at = CFrame.new(self.land + V(0, hop, 0)) * CFrame.Angles(shake * math.sin(q.t * 0.83), 0.46, shake * math.sin(q.t * 1.09))
+		self.item:placeCloseUp(at, 0.79 + q.t * 0.018, parts, cfs)
+		Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	else
+		local t = math.clamp(out / 10, 0, 1) - 1
+		local k = 1 + 2.7 * t * t * t + 1.7 * t * t
+		local hop = 1.1 * math.max(0, math.sin(math.clamp((out - 3) / 12, 0, 1) * math.pi)) + 0.25 * math.abs(math.sin(math.max(0, out - 15) * 0.19))
+		self.beast:place(CFrame.new(self.land + V(0, hop, 0)) * CFrame.Angles(0, a + math.pi - 0.42 + 0.14 * math.sin(out * 0.09), 0), math.max(0.02, k))
+	end
+	self.last = f
+end
+-- Cuts the result short once it has been readable for a moment.
+function Show:skip()
+	if self.field and self.field.t > self.field.count + 16 then
+		self.field.t = math.max(self.field.t, self.field.count + HOLD)
+	end
+end
+
 ---------------------------------------------------------------- the frame clock
 function Show:stepThrow(dt: number)
+	if self.field then
+		self:stepField(dt)
+		return
+	end
 	self.clock += dt
-	local f = Timeline.CLICK + self.clock * Timeline.FPS
+	local raw = Timeline.CLICK + self.clock * Timeline.FPS
+	local f = raw
+	local track = self.track
+	if track and raw >= track.at then
+		f = raw + track.skip
+		if self.last < LANDED - track.n then
+			self:throwPart(124.6) -- the wind-up still has to put its things away
+			self.last = LANDED - track.n - 0.001
+		end
+	end
+	if f >= 326 and (not self.plan.result or self.plan.result.id ~= "aurochs") then
+		if self.plan.result then
+			self:startField()
+			self:stepField(0)
+		elseif self.plan.failed then
+			self:aim()
+			self.returned = true
+		else
+			self.clock -= dt -- the answer has not arrived yet
+		end
+		return
+	end
 	if f >= Timeline.END then
 		self:aim()
 		self.returned = true
@@ -752,6 +967,10 @@ function Show:stepThrow(dt: number)
 	end
 	if f >= 108.6 and self.last < 339 then
 		self:flightPart(math.min(f, 339))
+	end
+	if track and raw >= track.at then
+		self.sky:setHaze(1)
+		self.fx:setBars(1 - smooth(raw, 113, 123))
 	end
 	if f >= 339 then
 		self:revealPart(f)
@@ -769,56 +988,4 @@ function Show:step(dt: number)
 	self.sky:update(self.camera.CFrame, self.camera.FieldOfView)
 end
 
----------------------------------------------------------------- entry point
-function Director.start()
-	local player = Players.LocalPlayer
-	local show = Show.new(player:WaitForChild("PlayerGui"), UserInputService.TouchEnabled)
-
-	-- fixed run: the same sweep, the same click, the same result
-	local preview = false
-	local function startPreview()
-		if show.world.ready then
-			show:aim()
-			preview = true
-		else
-			show.wantPreview = true
-		end
-	end
-
-	UserInputService.InputBegan:Connect(function(input: any, processed: boolean)
-		if input.KeyCode == Enum.KeyCode.P and not processed then
-			startPreview()
-		elseif input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
-			-- taps on Roblox's own buttons arrive with processed = true
-			if not processed or input.KeyCode == Enum.KeyCode.Space then
-				if not preview then
-					show:throw()
-				end
-			end
-		end
-	end)
-
-	RunService.RenderStepped:Connect(function(dt: number)
-		local looping = Workspace:GetAttribute(Config.PREVIEW_ATTRIBUTE) == true
-		if show.world.ready and show.mode == "aim" and not preview and (looping or show.wantPreview) then
-			show.wantPreview = false
-			startPreview()
-		end
-		show:step(math.min(dt, 0.1))
-		if preview and show.mode == "aim" then
-			if show.returned then
-				preview = false
-			elseif show.clock >= Config.PREVIEW_CLICK_AT then
-				show:throw()
-			end
-		end
-		show.returned = false
-	end)
-	task.spawn(function()
-		show.world:build()
-	end)
-	Director.show = show
-	return show
-end
-
-return Director
+return Show

@@ -217,4 +217,80 @@ function Icons.arm(parent: any, z: number)
 	line(112, 604, 110, 680, 1.7, hex("F2D684"))
 end
 
+-- Icons for the menu buttons and windows. All fill a square parent.
+local LINE = hex("17131C")
+-- draws every shape twice: a dark, slightly larger copy, then the colour
+local function outlined(parent: any, z: number, grow: number, draw: any)
+	draw(z, grow, true)
+	draw(z + 1, 0, false)
+end
+function Icons.coin(parent: any, z: number)
+	piece(parent, 0.5, 0.5, 0.96, 0.96, 0, LINE, 0.5, z)
+	piece(parent, 0.5, 0.5, 0.82, 0.82, 0, hex("E8951C"), 0.5, z + 1)
+	piece(parent, 0.5, 0.47, 0.8, 0.78, 0, hex("FFD23A"), 0.5, z + 2)
+	piece(parent, 0.5, 0.47, 0.58, 0.56, 0, hex("F2B02A"), 0.5, z + 3)
+	capsule(parent, 0.5, 0.3, 0.5, 0.64, 0.1, hex("FFF0A0"), z + 4)
+	piece(parent, 0.33, 0.25, 0.2, 0.09, -38, Color3.new(1, 1, 1), 0.5, z + 5, 0.25)
+end
+function Icons.paw(parent: any, z: number)
+	outlined(parent, z, 0.1, function(layer: number, g: number, dark: boolean)
+		local col = if dark then LINE else hex("FFF4E4")
+		for _, q in { { 0.17, 0.42, 0.2, 0.27, -24 }, { 0.38, 0.22, 0.21, 0.29, -8 }, { 0.62, 0.22, 0.21, 0.29, 8 }, { 0.83, 0.42, 0.2, 0.27, 24 } } do
+			piece(parent, q[1], q[2], q[3] + g, q[4] + g, q[5], col, 0.5, layer)
+		end
+		piece(parent, 0.5, 0.65, 0.42 + g, 0.36 + g, 0, col, 0.5, layer)
+		piece(parent, 0.35, 0.76, 0.26 + g, 0.24 + g, 0, col, 0.5, layer)
+		piece(parent, 0.65, 0.76, 0.26 + g, 0.24 + g, 0, col, 0.5, layer)
+	end)
+end
+-- Two arrows chasing upwards.
+function Icons.rebirth(parent: any, z: number)
+	outlined(parent, z, 0.11, function(layer: number, g: number, dark: boolean)
+		for i, y in { 0.2, 0.52 } do
+			local col = if dark then LINE elseif i == 1 then hex("FFE45C") else hex("FF9A32")
+			capsule(parent, 0.2, y + 0.26, 0.5, y, 0.17 + g, col, layer)
+			capsule(parent, 0.5, y, 0.8, y + 0.26, 0.17 + g, col, layer)
+		end
+	end)
+end
+function Icons.basket(parent: any, z: number)
+	outlined(parent, z, 0.09, function(layer: number, g: number, dark: boolean)
+		capsule(parent, 0.27, 0.42, 0.42, 0.14, 0.08 + g, if dark then LINE else hex("E8EEF6"), layer)
+		capsule(parent, 0.73, 0.42, 0.58, 0.14, 0.08 + g, if dark then LINE else hex("E8EEF6"), layer)
+		piece(parent, 0.5, 0.68, 0.72 + g, 0.4 + g, 0, if dark then LINE else hex("F0503C"), 0.22, layer)
+		piece(parent, 0.5, 0.47, 0.9 + g, 0.15 + g, 0, if dark then LINE else hex("FF7A5C"), 0.5, layer)
+	end)
+	for i = -1, 1 do
+		piece(parent, 0.5 + i * 0.2, 0.72, 0.07, 0.22, 0, hex("B42C24"), 0.5, z + 3)
+	end
+end
+-- A flag on a green hill: the way to the plaza.
+function Icons.flag(parent: any, z: number)
+	outlined(parent, z, 0.09, function(layer: number, g: number, dark: boolean)
+		piece(parent, 0.5, 0.84, 0.74 + g, 0.22 + g, 0, if dark then LINE else hex("5CD02C"), 0.5, layer)
+		capsule(parent, 0.34, 0.14, 0.34, 0.78, 0.08 + g, if dark then LINE else hex("F4F0E4"), layer)
+		piece(parent, 0.59, 0.28, 0.42 + g, 0.3 + g, 0, if dark then LINE else hex("3FA0F0"), 0.16, layer)
+	end)
+	piece(parent, 0.59, 0.22, 0.34, 0.07, 0, hex("9AD4FF"), 0.5, z + 3)
+end
+-- Arrow down the lane: back to throwing.
+function Icons.throw(parent: any, z: number)
+	outlined(parent, z, 0.1, function(layer: number, g: number, dark: boolean)
+		local col = if dark then LINE else hex("FFFFFF")
+		capsule(parent, 0.5, 0.84, 0.5, 0.24, 0.2 + g, col, layer)
+		capsule(parent, 0.2, 0.46, 0.5, 0.18, 0.18 + g, col, layer)
+		capsule(parent, 0.8, 0.46, 0.5, 0.18, 0.18 + g, col, layer)
+	end)
+end
+function Icons.pen(parent: any, z: number)
+	outlined(parent, z, 0.08, function(layer: number, g: number, dark: boolean)
+		for i = 0, 3 do
+			piece(parent, 0.14 + i * 0.24, 0.52, 0.13 + g, 0.72 + g, 0, if dark then LINE else hex("FFE9C4"), 0.3, layer)
+		end
+		for _, y in { 0.4, 0.68 } do
+			piece(parent, 0.5, y, 0.94 + g, 0.12 + g, 0, if dark then LINE else hex("E0A860"), 0.4, layer)
+		end
+	end)
+end
+
 return Icons

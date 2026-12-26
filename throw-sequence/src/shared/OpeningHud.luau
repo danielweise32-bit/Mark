@@ -66,12 +66,23 @@ function Hud.new(playerGui: any)
 	local ticket = L:frame(pl, { name = "Ticket", x = 1025, y = 134, w = 109, h = 46, r = 23, z = 11, gradient = { hex("363A50"), hex("26283C") } })
 	local c1 = L:frame(ticket, { name = "Carrot", x = 5, y = 7, w = 49, h = 36, clear = true })
 	Icons.carrot(c1.inst, 1)
-	L:text(ticket, { name = "Count", text = "1", width = 10.5, cx = 88, cy = 24.5, stroke = 4, z = 3, gradient = { { 0, hex("FFF23A") }, { 0.35, hex("F4F04A") }, { 0.55, hex("6FE0B0") }, { 0.8, hex("3FA8F0") }, { 1, hex("5A6CF0") } } })
+	self.count = L:text(ticket, { name = "Count", text = "1", width = 10.5, cx = 88, cy = 24.5, stroke = 4, z = 3, gradient = { { 0, hex("FFF23A") }, { 0.35, hex("F4F04A") }, { 0.55, hex("6FE0B0") }, { 0.8, hex("3FA8F0") }, { 1, hex("5A6CF0") } } })
 
 	L:frame(pl, { name = "DetailsEdge", x = 1014, y = 191, w = 133, h = 43.5, r = 12, color = hex("10131F"), z = 10 })
 	L:frame(pl, { name = "DetailsBase", x = 1018, y = 195, w = 125, h = 35, r = 8, color = hex("2558B4"), z = 11 })
 	L:frame(pl, { name = "Details", x = 1018, y = 195, w = 125, h = 31.5, r = 8, z = 12, gradient = { { 0, hex("78CBF6") }, { 0.22, hex("5CB2F0") }, { 0.55, hex("4796E8") }, { 1, hex("3A7EDC") } } })
 	L:text(pl, { name = "DetailsText", text = "DETAILS", width = 73, cx = 1080, cy = 211, stroke = 3, z = 13 })
+
+	-- the plaque switches the carrot on and off, DETAILS opens the list of odds
+	local function press(name: string): any
+		return function()
+			if self.onPress then
+				self.onPress(name)
+			end
+		end
+	end
+	L:button(pl, { name = "PlaqueHit", x = 914, y = 44, w = 332, h = 140, on = press("plaque") })
+	L:button(pl, { name = "DetailsHit", x = 1008, y = 186, w = 145, h = 52, z = 21, on = press("details") })
 
 	-- gold pill that replaces the plaque once the luck is spent
 	self.spent = L:frame(tr, { name = "Spent", x = 0, y = 0, w = 1, h = 1, clear = true, z = 2 })
@@ -92,8 +103,17 @@ function Hud.new(playerGui: any)
 	Icons.arm(arm.inst, 1)
 	local cyan = { { 0, hex("2E7CE0") }, { 0.25, hex("2F92E2") }, { 0.55, hex("26AEE2") }, { 0.8, hex("2CCCDC") }, { 1, hex("30D4DA") } }
 	self.carrots = L:text(bl, { name = "Carrots", text = "1", width = 10.5, cx = 125, cy = 568, align = "left", stroke = 4, gradient = cyan })
-	L:text(bl, { name = "Strength", text = "11433", width = 79, cx = 124, cy = 613, align = "left", stroke = 4, gradient = cyan })
+	self.strength = L:text(bl, { name = "Strength", text = "11433", width = 79, cx = 124, cy = 613, align = "left", stroke = 4, gradient = cyan })
+	self.stats = { carrots = "1", strength = "11433", lit = true }
 	return self
+end
+-- What the counters read, and whether the next throw spends a carrot.
+function Hud:setStats(carrots: string, strength: string, lit: boolean)
+	self.stats = { carrots = carrots, strength = strength, lit = lit }
+	self.carrots:setText(carrots)
+	self.count:setText(carrots)
+	self.strength:setText(strength)
+	self:setPlaqueDim(if lit then 0 else 1)
 end
 
 -- p is the pill centre in reference pixels.
@@ -125,9 +145,8 @@ function Hud:reset()
 	self.power:show(false)
 	self.plaque:show(true)
 	self.spent:show(false)
-	self.carrots:setText("1")
+	self:setStats(self.stats.carrots, self.stats.strength, self.stats.lit)
 	self:setGlow(0)
-	self:setPlaqueDim(0)
 	self:setPlaquePop(1)
 end
 function Hud:hideAll()
@@ -155,10 +174,13 @@ function Hud:setPlaqueDim(a: number)
 	self.shade.inst.BackgroundTransparency = 1 - 0.62 * a
 	self.luckText.face.inst.TextColor3 = Color3.new(1, 1, 1):Lerp(hex("8A7A62"), a)
 end
-function Hud:perfect()
-	self.prompt:setText("PERFECT!")
-	self.prompt.face.inst.TextColor3 = hex("8FEE86")
-	self.marker.inst.BackgroundColor3 = hex("9CF08C")
+local GRADES = { ["PERFECT!"] = "8FEE86", ["GREAT!"] = "D2F06E", ["GOOD!"] = "FFE27A", ["WEAK!"] = "F5A56E" }
+-- The verdict on the throw, e.g. "PERFECT!" and "+20 POWER".
+function Hud:verdict(grade: string, gain: string)
+	self.prompt:setText(grade)
+	self.prompt.face.inst.TextColor3 = hex(GRADES[grade])
+	self.marker.inst.BackgroundColor3 = if grade == "PERFECT!" then hex("9CF08C") else hex(GRADES[grade])
+	self.power:setText(gain)
 	self.power:show(true)
 end
 function Hud:setPower(size: number, alpha: number, f: number)

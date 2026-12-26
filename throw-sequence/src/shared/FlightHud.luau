@@ -30,13 +30,19 @@ function FlightHud.new(playerGui: any)
 	self.panelSize, self.panelPos = self.panel.inst.Size, self.panel.inst.Position
 	return self
 end
+function FlightHud:reset()
+	self:show(false)
+	self.idx, self.since = nil, nil
+end
 function FlightHud:show(v: boolean)
 	if self.layer.gui.Enabled ~= v then
 		self.layer.gui.Enabled = v
 	end
 end
 
-function FlightHud:update(f: number)
+-- A shorter throw leaves the recorded flight early. From then on `eq` is the frame of the
+-- full flight that has come just as far, and `area` the area the item is over.
+function FlightHud:update(f: number, eq: number?, area: number?)
 	-- area
 	local idx = 1
 	for i, start in Timeline.LABELS do
@@ -45,6 +51,13 @@ function FlightHud:update(f: number)
 		end
 	end
 	local started = Timeline.LABELS[idx]
+	if area then
+		idx = math.max(area, self.idx or 1)
+		if idx ~= self.idx then
+			self.since = f
+		end
+		started = self.since or f - 12
+	end
 	local zone = Zones[idx]
 	local size = self.name.size
 	if self.idx ~= idx then
@@ -61,7 +74,7 @@ function FlightHud:update(f: number)
 	local total = w + 14 + 48
 	local x0 = 640 - total / 2
 	self.name:move(x0, 154)
-	local long = (Timeline.LABELS[idx + 1] or 290) - started
+	local long = if area then 12 else (Timeline.LABELS[idx + 1] or 290) - started
 	local grow = math.clamp((f - started) / math.min(12, long), 0, 1)
 	self.symbol:setTextSize(50 * (0.62 + 0.38 * grow))
 	self.symbol:move(x0 + w + 14 + 24, 154)
@@ -69,8 +82,8 @@ function FlightHud:update(f: number)
 	self.name:setTransparency(1 - a)
 
 	-- number
-	self.number:setText(string.format("%.2fX", Timeline.LUCK(f)))
-	local early = math.clamp((168 - f) / 14, 0, 1)
+	self.number:setText(string.format("%.2fX", Timeline.LUCK(eq or f)))
+	local early = math.clamp((168 - (eq or f)) / 14, 0, 1)
 	local hue = (f * 0.083) % 1
 	local cream1, cream2 = hex("FFFFF6"), hex("ECE29A")
 	if early > 0 then

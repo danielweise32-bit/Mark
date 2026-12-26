@@ -8,6 +8,12 @@
         "$path": "src/shared"
       }
     },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "ThrowServer": {
+        "$path": "src/server"
+      }
+    },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
@@ -20,7 +26,7 @@
     "Players": {
       "$className": "Players",
       "$properties": {
-        "CharacterAutoLoads": false
+        "CharacterAutoLoads": true
       }
     },
     "Workspace": {

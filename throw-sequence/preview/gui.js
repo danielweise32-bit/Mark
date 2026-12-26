@@ -47,7 +47,9 @@ function paintStyle(ctx, x, y, w, h, color, alpha, grad) {
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); }
 
 export class Painter {
-  constructor(tree) { this.tree = tree; }
+  constructor(tree) { this.tree = tree; this.strokeScale = 1; }
+  // TextScaled: the largest size whose line fits the box
+  fit(ctx, p, f, w, h) { ctx.font = `100px ${f.family}`; ctx.fontKerning = 'none'; const u = ctx.measureText(p.Text).width / 100 / f.line; return Math.min(h, w / Math.max(u, 0.01)); }
   paintRoot(ctx, root, w, h) {
     for (const c of this.sorted(root.id)) this.draw(ctx, c, 0, 0, w, h, 1);
   }
@@ -92,13 +94,14 @@ export class Painter {
       ctx.fillStyle = paintStyle(ctx, x, y, w, h, nums(p.BackgroundColor3), ba, grad);
       rr(ctx, x, y, w, h, corner); ctx.fill();
     }
+    if (n.image) ctx.drawImage(n.image, x, y, w, h);
     if (hasText) this.text(ctx, n, x, y, w, h, ga, grad, strokes);
     if (p.ClipsDescendants === '1' || n.cls === 'CanvasGroup') { rr(ctx, x, y, w, h, n.cls === 'CanvasGroup' ? corner : 0); ctx.clip(); }
     for (const c of this.sorted(n.id)) this.draw(ctx, c, x, y, w, h, ga);
     ctx.restore();
   }
   text(ctx, n, x, y, w, h, ga, grad, strokes) {
-    const p = n.p, f = FONTS[p.Font] ?? FONTS.FredokaOne, size = Number(p.TextSize), em = size / f.line;
+    const p = n.p, f = FONTS[p.Font] ?? FONTS.FredokaOne, size = p.TextScaled === '1' ? this.fit(ctx, p, f, w, h) : Number(p.TextSize), em = size / f.line;
     ctx.font = `${em}px ${f.family}`; ctx.fontKerning = 'none';
     ctx.textBaseline = 'alphabetic';
     const tw = ctx.measureText(p.Text).width;
@@ -107,7 +110,7 @@ export class Painter {
     ctx.textAlign = 'left';
     for (const k of strokes) {
       if (k.p.ApplyStrokeMode !== 'Contextual') continue;
-      const t = Number(k.p.Thickness), al = ga * (1 - Number(k.p.Transparency));
+      const t = Number(k.p.Thickness) * this.strokeScale, al = ga * (1 - Number(k.p.Transparency));
       if (al <= 0.002) continue;
       const kg = this.tree.children(k.id).find((c) => c.cls === 'UIGradient');
       ctx.strokeStyle = paintStyle(ctx, x, y, w, h, nums(k.p.Color), al, kg);

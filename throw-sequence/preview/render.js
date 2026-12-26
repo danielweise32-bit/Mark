@@ -79,7 +79,7 @@ export class RobloxRenderer {
     for (const s of Object.keys(GEO)) { this.opaque[s] = new Pool(s, om, this.scene); this.hl[s] = new Pool(s, hm, this.hscene); }
     this.tmat = tm; this.tpools = [];
     this.parts = new Map(); this.transparent = new Set(); this.hlParts = new Set();
-    this.fx = new Map(); this.surf = new Map();
+    this.fx = new Map(); this.surf = new Map(); this.views = new Map(); this.viewOf = new Map(); this.signs = new Map();
     this.gui = new GuiTree(); this.painter = new Painter(this.gui);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.blur = fsMat(`uniform sampler2D t; uniform vec2 d; void main(){ vec4 s=vec4(0); float w=0.0; for(int i=-6;i<=6;i++){ float g=exp(-float(i*i)/14.0); s+=g*texture(t,uv0+d*float(i)); w+=g;} o=s/w; }`, { t: { value: null }, d: { value: new THREE.Vector2() } });
@@ -123,11 +123,17 @@ export class RobloxRenderer {
           p.shape = f[2]; p.neon = f[3] === 'N'; p.a = 1 - +f[4]; p.c = [+f[5], +f[6], +f[7]]; p.s = [+f[8], +f[9], +f[10]];
           p.cf = f.slice(11, 23).map(Number); p.m = this.matrix(p.cf, p.s); p.model = +f[23]; this.place(p); if (this.surfByPart?.has(id)) this.surfDirty = true; break;
         }
+        case 'V': { // a part shown inside a ViewportFrame
+          const id = +f[1], v = this.view(+f[23]), cf = f.slice(11, 23).map(Number);
+          v.parts.set(id, { shape: f[2], neon: f[3] === 'N', a: 1 - +f[4], c: [+f[5], +f[6], +f[7]], m: this.matrix(cf, [+f[8], +f[9], +f[10]]) }); this.viewOf.set(id, v); v.dirty = true; break;
+        }
+        case 'W': { const v = this.view(+f[1]); v.fov = +f[2]; v.cam = f.slice(3).map(Number); v.dirty = true; break; }
         case 'M': { const p = this.parts.get(+f[1]); if (!p) break; p.cf = f.slice(2, 14).map(Number); p.m = this.matrix(p.cf, p.s); if (p.pool) p.pool.put(p.slot, p); break; }
         case 'D': {
           const id = +f[1], p = this.parts.get(id);
           if (p) { p.pool?.del(p); this.transparent.delete(p); this.parts.delete(id); }
-          this.gui.remove(id); this.fx.delete(id);
+          this.gui.remove(id); this.fx.delete(id); this.views.delete(id);
+          const v = this.viewOf.get(id); if (v) { v.parts.delete(id); v.dirty = true; this.viewOf.delete(id); }
           const s = this.surf.get(id); if (s) { this.tscene.remove(s.mesh); s.tex.dispose(); this.surf.delete(id); } break;
         }
         case 'G': {
@@ -146,6 +152,50 @@ export class RobloxRenderer {
         case 'K': { this.fov = +f[1]; this.camcf = f.slice(2).map(Number); break; }
       }
     }
+  }
+  view(id) { let v = this.views.get(id); if (!v) this.views.set(id, (v = { id, parts: new Map(), fov: 70, dirty: true })); return v; }
+  paintViews() {
+    for (const v of this.views.values()) {
+      const n = this.gui.nodes.get(v.id); if (!n || !v.cam || !v.dirty && v.dpr === this.dpr) continue;
+      const s = n.p.Size.split(',').map(Number), w = Math.round(s[1] * this.dpr), h = Math.round(s[3] * this.dpr); if (w < 2 || h < 2) continue;
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(v.fov, w / h, 0.1, 500), vec = (t) => new THREE.Vector3(...t.split(',').map(Number));
+      const u = { uAmb: { value: vec(n.p.Ambient) }, uSun: { value: vec(n.p.LightColor) }, uSunDir: { value: vec(n.p.LightDirection).negate().normalize() }, uFog: { value: new THREE.Vector3() }, uFogR: { value: new THREE.Vector2(1e5, 1e6) } };
+      const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('layout(location=1) out vec4 oG;', '').replace(/oG=[^;]+;/, '').replace('layout(location=0) ', ''), uniforms: u, side: THREE.DoubleSide });
+      const pools = {}; for (const p of v.parts.values()) if (p.a > 0.5) (pools[p.shape] ??= new Pool(p.shape, mat, scene)).add(p);
+      for (const k in pools) pools[k].sync();
+      cam.matrixAutoUpdate = false; cam.matrix.fromArray(this.matrix(v.cam, [1, 1, 1])); cam.matrixWorldNeedsUpdate = true; cam.updateMatrixWorld(true);
+      const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), px = new Uint8Array(w * h * 4);
+      this.gl.setRenderTarget(rt); this.gl.setClearColor(0, 0); this.gl.clear(); this.gl.render(scene, cam); this.gl.readRenderTargetPixels(rt, 0, 0, w, h, px); this.gl.setRenderTarget(null);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+      for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+      x.putImageData(im, 0, 0); n.image = c; v.dirty = false; v.dpr = this.dpr;
+      for (const k in pools) pools[k].mesh.dispose(); rt.dispose(); mat.dispose();
+    }
+  }
+  // Signs: painted at a fixed resolution and stood up facing the camera.
+  paintSigns() {
+    const cam = this.camcf, k = 44, f = this.h / 2 / Math.tan((this.fov * Math.PI) / 360), seen = new Set();
+    for (const n of this.gui.nodes.values()) {
+      if (n.cls !== 'BillboardGui') continue;
+      const part = this.parts.get(n.p.Adornee ? +n.p.Adornee : n.parent); if (!part) continue;
+      let s = this.signs.get(n.id); const sz = n.p.Size.split(',').map(Number), q = part.cf, d = Math.hypot(q[0] - cam[0], q[1] - cam[1], q[2] - cam[2]);
+      const max = +n.p.MaxDistance; seen.add(n.id);
+      if (!s) {
+        const c = document.createElement('canvas'); c.width = Math.min(2048, sz[0] * k); c.height = Math.min(1024, sz[2] * k);
+        const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+        const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: tex } }, vertexShader: 'out vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'precision highp float; in vec2 u; uniform sampler2D t; layout(location=0) out vec4 oC; layout(location=1) out vec4 oG; void main(){ vec4 c=texture(t,u); if(c.a<0.004) discard; oC=c; oG=vec4(0,0,0,c.a);}' });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.tscene.add(mesh); s = { mesh, tex, ctx: c.getContext('2d'), c, id: n.id }; this.signs.set(n.id, s);
+      }
+      s.cf = q; s.mesh.visible = n.p.Enabled !== '0' && (!isFinite(max) || max <= 0 || d < max); if (!s.mesh.visible) continue;
+      const texts = this.gui.children(n.id), key = texts.map((t) => t.p.Text + t.p.TextColor3 + t.p.Visible).join('|'), px = f / d;
+      const strokes = texts.flatMap((t) => this.gui.children(t.id)).map((t) => +(t.p.Thickness ?? 0)), look = key + strokes.map((t) => (t / px).toFixed(2)).join();
+      if (s.key !== look) {
+        s.key = look; const K = s.c.width / sz[0]; s.ctx.setTransform(1, 0, 0, 1, 0, 0); s.ctx.clearRect(0, 0, s.c.width, s.c.height);
+        this.painter.strokeScale = K / px; this.painter.paintRoot(s.ctx, n, s.c.width, s.c.height); this.painter.strokeScale = 1; s.tex.needsUpdate = true;
+      }
+      s.mesh.matrix.fromArray(this.matrix([q[0], q[1], q[2], ...cam.slice(3)], [sz[0], sz[2], 1])); s.mesh.matrixWorldNeedsUpdate = true;
+    }
+    for (const [id, s] of this.signs) if (!seen.has(id)) { this.tscene.remove(s.mesh); s.tex.dispose(); s.mesh.material.dispose(); this.signs.delete(id); }
   }
   paintSurfaces() {
     const roots = [...this.gui.nodes.values()].filter((n) => n.cls === 'SurfaceGui');
@@ -170,10 +220,11 @@ export class RobloxRenderer {
     const gl = this.gl, c = this.camcf; if (!c) return;
     this.cam.fov = this.fov; this.cam.aspect = this.w / this.h; this.cam.updateProjectionMatrix();
     this.cam.matrix.fromArray(this.matrix(c, [1, 1, 1])); this.cam.matrixWorldNeedsUpdate = true; this.cam.updateMatrixWorld(true);
-    this.paintSurfaces();
+    this.paintSurfaces(); this.paintSigns(); this.paintViews();
     // transparent parts and SurfaceGui sheets, back to front; each run of equal shapes is one draw
     const cx = c[0], cy = c[1], cz = c[2], list = [...this.transparent], dist = (o) => { o.d = (o.cf[0] - cx) ** 2 + (o.cf[1] - cy) ** 2 + (o.cf[2] - cz) ** 2; };
     for (const s of this.surf.values()) if (s.mesh.visible) list.push(s);
+    for (const s of this.signs.values()) if (s.mesh.visible) list.push(s);
     list.forEach(dist); list.sort((a, b) => b.d - a.d);
     for (const t of this.tpools) { t.n = 0; t.used = false; }
     let order = 0, cur = null;

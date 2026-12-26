@@ -3,7 +3,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import esbuild from 'esbuild';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), src = path.join(root, '..', 'src');
 const NM = path.join(root, 'node_modules');
-export function compose() {
+export function compose(extra = '') {
   // font metrics: Roblox's TextSize is the line height, so em = TextSize / (ascent + descent)
   const woff2 = path.join(NM, '@fontsource/fredoka-one/files/fredoka-one-latin-400-normal.woff2');
   const { asc, desc, adv } = JSON.parse(fs.readFileSync(path.join(root, 'font-metrics.json'), 'utf8'));
@@ -14,8 +14,8 @@ export function compose() {
   const walk = (node, p) => {
     if (node.$path) for (const e of fs.readdirSync(path.join(src, '..', node.$path), { recursive: true }).sort()) {
       if (!e.endsWith('.luau')) continue;
-      const base = path.basename(e), client = base.endsWith('.client.luau');
-      mods.push({ key: node.$path + '/' + e, file: path.join(src, '..', node.$path, e), at: [...p, ...path.dirname(e).split(path.sep).filter((x) => x !== '.')].join('/'), name: base.replace(/(\.client)?\.luau$/, ''), cls: client ? 'LocalScript' : 'ModuleScript' });
+      const base = path.basename(e), cls = base.endsWith('.client.luau') ? 'LocalScript' : base.endsWith('.server.luau') ? 'Script' : 'ModuleScript';
+      mods.push({ key: node.$path + '/' + e, file: path.join(src, '..', node.$path, e), at: [...p, ...path.dirname(e).split(path.sep).filter((x) => x !== '.')].join('/'), name: base.replace(/(\.client|\.server)?\.luau$/, ''), cls });
     }
     for (const [k, v] of Object.entries(node)) if (!k.startsWith('$')) walk(v, [...p, k]);
   };
@@ -25,10 +25,11 @@ export function compose() {
   add(metrics);
   add('local REFLECTION=(function()'); add(fs.readFileSync(path.join(root, 'reflection.luau'), 'utf8'), 'reflection'); add('end)()');
   add('local MODULES={}'); add('local R=(function()'); add(fs.readFileSync(path.join(root, 'roblox.luau'), 'utf8'), 'roblox.luau'); add('end)()');
-  add('local game,workspace,Instance,Enum,typeof,task,require,time=R.game,R.workspace,R.Instance,R.Enum,R.typeof,R.task,R.require,R.time');
+  add('local game,workspace,Instance,Enum,typeof,task,require,time,os=R.game,R.workspace,R.Instance,R.Enum,R.typeof,R.task,R.require,R.time,R.os');
   add('local Vector2,Vector3,CFrame,Color3,UDim,UDim2,ColorSequence,ColorSequenceKeypoint,NumberSequence,NumberSequenceKeypoint,NumberRange,Random,Font=R.Vector2,R.Vector3,R.CFrame,R.Color3,R.UDim,R.UDim2,R.ColorSequence,R.ColorSequenceKeypoint,R.NumberSequence,R.NumberSequenceKeypoint,R.NumberRange,R.Random,R.Font');
-  for (const m of mods) { add(`MODULES[${JSON.stringify(m.key)}]=function(script)`); add(fs.readFileSync(m.file, 'utf8'), m.key); add('end'); }
+  for (const m of mods) { add(`MODULES[${JSON.stringify(m.key)}]=function(script, require)`); add(fs.readFileSync(m.file, 'utf8'), m.key); add('end'); }
   for (const m of mods) add(`R.api.addScript(${JSON.stringify(m.key)},${JSON.stringify(m.cls)},${JSON.stringify(m.at)},${JSON.stringify(m.name)})`);
+  if (extra) { add('R.api.test=(function()'); add(extra, 'test'); add('end)()'); }
   add('return R.api');
   return { chunk, map, line, asc, woff2, modules: mods.map((m) => m.key) };
 }

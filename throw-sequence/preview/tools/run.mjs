@@ -1,8 +1,9 @@
 // Runs the Luau game without a browser: node tools/run.mjs [seconds] [key@time ...]
 import { LuauState } from 'luau-web'; import { compose, locate } from './build.mjs';
-const { chunk, map } = compose(); let errs = 0;
+let map, errs = 0;
 const say = (e) => { if (errs++ < 12) console.log('ERR', locate(map, String(e)).slice(0, 700)); };
-export async function boot(attrs = {}) {
+export async function boot(attrs = {}, extra = '') {
+  const built = compose(extra), chunk = built.chunk; map = built.map;
   const L = await LuauState.createAsync({ HOST_ERROR: say, print: (...a) => console.log(...a), warn: (...a) => console.log('warn', ...a) });
   const [api] = await L.loadstring(chunk, 'game', true)(); await api.resize(1280, 714);
   for (const k in attrs) await api.attribute(k, attrs[k]);

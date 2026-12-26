@@ -16,6 +16,7 @@ async function boot() {
   let api;
   try { [api] = await L.loadstring(data.chunk, 'game', true)(); } catch (e) { fail(e.message ?? e); throw e; }
   const q = new URLSearchParams(location.search);
+  await api.seed(+(q.get('seed') ?? Math.floor(Math.random() * 1e6)));
   const size = () => { const w = +(q.get('w') ?? innerWidth), h = +(q.get('h') ?? innerHeight); r.resize(w, h, +(q.get('dpr') ?? Math.min(2, devicePixelRatio))); return [w, h]; };
   let [w, h] = size(); await api.resize(w, h);
   if (q.get('preview')) await api.attribute('ThrowPreview', true);
@@ -34,8 +35,20 @@ async function boot() {
   if (q.get('manual')) return;
   addEventListener('resize', async () => { [w, h] = size(); await api.resize(w, h); });
   let pend = [];
-  c2.addEventListener('pointerdown', (e) => pend.push([e.pointerType === 'touch' ? 'Touch' : 'MouseButton1', '', e.clientX, e.clientY]));
-  addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space') pend.push(['Keyboard', 'Space', 0, 0]); if (e.code === 'KeyP') pend.push(['Keyboard', 'P', 0, 0]); });
+  // walking: W A S D or the arrow keys, or drag from the lower left on a touch screen; dragging elsewhere turns the camera
+  const keys = new Set(), WALK = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  const walk = () => { let x = 0, z = 0; for (const k of keys) { x += WALK[k][0]; z += WALK[k][1]; } return api.move(x, z); };
+  const drags = new Map();
+  c2.addEventListener('pointerdown', (e) => {
+    const stick = e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4;
+    drags.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick });
+    pend.push([e.pointerType === 'touch' ? 'Touch' : 'MouseButton1', '', e.clientX, e.clientY]);
+  });
+  addEventListener('pointermove', (e) => { const d = drags.get(e.pointerId); if (!d) return; if (d.stick) { const x = e.clientX - d.x0, y = e.clientY - d.y0; Math.hypot(x, y) > 8 ? api.move(x, y) : api.move(0, 0); } else api.turn((e.clientX - d.x) * 0.006, (e.clientY - d.y) * 0.005); d.x = e.clientX; d.y = e.clientY; });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (drags.get(e.pointerId)?.stick) api.move(0, 0); drags.delete(e.pointerId); });
+  addEventListener('keyup', (e) => { if (keys.delete(e.code)) walk(); });
+  addEventListener('blur', () => { keys.clear(); walk(); });
+  addEventListener('keydown', (e) => { if (e.repeat) return; if (WALK[e.code]) { keys.add(e.code); walk(); } if (e.code === 'Space') pend.push(['Keyboard', 'Space', 0, 0]); if (e.code === 'KeyP') pend.push(['Keyboard', 'P', 0, 0]); });
   let last = performance.now();
   for (;;) {
     const now = await new Promise(requestAnimationFrame);

@@ -1,3 +1,2 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Director = require(ReplicatedStorage:WaitForChild("ThrowSequence"):WaitForChild("Director"))
-Director.start()
+require(ReplicatedStorage:WaitForChild("ThrowSequence"):WaitForChild("Game")).start()

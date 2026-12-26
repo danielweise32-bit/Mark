@@ -91,6 +91,16 @@ function Timeline.odds(f: number): number
 	end
 	return ODDS[#ODDS][2]
 end
+-- Frame at which the counter first reaches `n`.
+function Timeline.oddsFrame(n: number): number
+	for i = 2, #ODDS do
+		local a, b = ODDS[i - 1], ODDS[i]
+		if n <= b[2] and b[2] > a[2] then
+			return a[1] + (b[1] - a[1]) * math.clamp((math.log(n) - math.log(a[2])) / (math.log(b[2]) - math.log(a[2])), 0, 1)
+		end
+	end
+	return ODDS[#ODDS][1]
+end
 function Timeline.commas(n: number): string
 	local s = tostring(math.floor(n))
 	while true do

@@ -388,7 +388,7 @@ local function infoOf(class)
 end
 
 ---------------------------------------------------------------- Signals and scheduler
-local now = 0
+local now, stepStart = 0, os.clock()
 local errors = {}
 local function report(err) table.insert(errors, tostring(err)) HOST_ERROR(tostring(err)) end
 local function resume(co, ...)
@@ -469,13 +469,16 @@ local objects = {} -- id -> live instance
 local NUMBER = { Float32 = true, Float64 = true, Int32 = true, Int64 = true }
 local TYPEMAP = { Bool = "boolean", String = "string", Color3 = "Color3", Color3uint8 = "Color3", Vector3 = "Vector3", Vector2 = "Vector2", UDim = "UDim", UDim2 = "UDim2", CFrame = "CFrame", ColorSequence = "ColorSequence", NumberSequence = "NumberSequence", NumberRange = "NumberRange", Font = "Font", Ref = "Instance", ContentId = "string" }
 local EVENTS = {
+	RemoteEvent = { "OnClientEvent", "OnServerEvent" },
 	RunService = { "PreRender", "RenderStepped", "Heartbeat", "Stepped", "PreSimulation", "PostSimulation", "PreAnimation" },
 	UserInputService = { "InputBegan", "InputChanged", "InputEnded", "TouchTap", "WindowFocused" },
 	GuiButton = { "Activated", "MouseButton1Click", "MouseButton1Down" },
 	GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" },
 	Tween = { "Completed" },
 	BindableEvent = { "Event" },
-	Player = { "CharacterAdded" },
+	Player = { "CharacterAdded", "CharacterRemoving" },
+	Humanoid = { "Died" },
+	Sound = { "Ended" },
 	Players = { "PlayerAdded", "PlayerRemoving" },
 	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "Destroying", "Changed", "AncestryChanged", "AttributeChanged" },
 }
@@ -497,7 +500,16 @@ local function lookup(cache, src, class)
 	return m
 end
 
-local GUI, PART = {}, {}
+local CALLBACKS = { OnServerInvoke = "RemoteFunction", OnClientInvoke = "RemoteFunction" }
+-- the ViewportFrame a part is shown in, if any
+local function viewportOf(o)
+	o = o._par
+	while o do
+		if o._c == "ViewportFrame" then return o end
+		o = o._par
+	end
+	return nil
+end
 local function kindOf(class)
 	local i = infoOf(class)
 	return if i.isa.BasePart then "part" elseif i.isa.GuiBase or i.isa.UIBase then "gui" elseif i.isa.Highlight then "hl" elseif i.isa.PostEffect or i.isa.PointLight then "fx" elseif class == "Lighting" then "light" elseif class == "Camera" then "cam" else "none"
@@ -639,6 +651,11 @@ Inst.__newindex = function(self, k, v)
 		return
 	end
 	local p = self._props[k]
+	if CALLBACKS[k] == self._c then
+		assert(v == nil or type(v) == "function", k .. ": function expected")
+		rawset(self, "_" .. k, v)
+		return
+	end
 	if not p then
 		if string.sub(k, 1, 1) == "_" then rawset(self, k, v) return end
 		error(`{tostring(k)} is not a valid member of {self._c} "{self.Name}"`, 2)
@@ -688,7 +705,13 @@ METHODS.Instance = {
 	FindFirstChildWhichIsA = function(self, n) for _, c in self._ch do if c._isa[n] then return c end end return nil end,
 	WaitForChild = function(self, n)
 		local c = self:FindFirstChild(n)
-		if not c then error(`Infinite yield possible on {self.Name}:WaitForChild("{n}")`, 2) end
+		local tries = 0
+		while not c do
+			tries += 1
+			if tries > 300 then error(`Infinite yield possible on {self.Name}:WaitForChild("{n}")`, 2) end
+			task.wait()
+			c = self:FindFirstChild(n)
+		end
 		return c
 	end,
 	IsA = function(self, n) return self._isa[n] == true end,
@@ -696,6 +719,7 @@ METHODS.Instance = {
 	GetFullName = function(self) return if self._par and self._par._c ~= "DataModel" then self._par:GetFullName() .. "." .. self.Name else self.Name end,
 	GetAttribute = function(self, n) return self._attr and self._attr[n] end,
 	SetAttribute = function(self, n, v)
+		assert(v == nil or type(v) == "string" or type(v) == "number" or type(v) == "boolean", "SetAttribute: unsupported type " .. typeOf(v))
 		if not self._attr then rawset(self, "_attr", {}) end
 		if self._attr[n] ~= v then
 			self._attr[n] = v
@@ -759,10 +783,15 @@ METHODS.DataModel = {
 		return s
 	end,
 	IsLoaded = function() return true end,
+	BindToClose = function(self, f)
+		if not rawget(self, "_closers") then rawset(self, "_closers", {}) end
+		table.insert(self._closers, f)
+	end,
 }
+R.studio = true
 local steps = {}
 METHODS.RunService = {
-	IsClient = function() return true end, IsServer = function() return false end, IsStudio = function() return true end, IsRunning = function() return true end,
+	IsClient = function() return true end, IsServer = function() return false end, IsStudio = function() return R.studio end, IsRunning = function() return true end,
 	BindToRenderStep = function(_, name, prio, f) assert(type(prio) == "number") table.insert(steps, { name = name, prio = prio, f = f }) table.sort(steps, function(a, b) return a.prio < b.prio end) end,
 	UnbindFromRenderStep = function(_, name) for i = #steps, 1, -1 do if steps[i].name == name then table.remove(steps, i) end end end,
 }
@@ -770,7 +799,120 @@ METHODS.StarterGui = { SetCoreGuiEnabled = function(_, e) assert(e.EnumType == "
 METHODS.UserInputService = { GetPlatform = function() return nil end }
 METHODS.GuiService = { GetGuiInset = function() return Vector2.new(0, 58), Vector2.new(0, 0) end }
 METHODS.ContentProvider = { PreloadAsync = function() end }
-METHODS.Players = { GetPlayers = function(self) return { self._p.LocalPlayer } end }
+METHODS.Players = { GetPlayers = function(self)
+	local out = {}
+	for _, c in self._ch do if c._c == "Player" then table.insert(out, c) end end
+	return out
+end }
+METHODS.Sound = { Play = function(self) R.played = (R.played or 0) + 1 R.lastSound = self.Name end, Stop = function() end }
+METHODS.SoundService = { PlayLocalSound = function(_, s) s:Play() end }
+
+---------------------------------------------------------------- remotes: arguments are copied, as over a network
+local LATENCY = 0.04
+local function wire(v, seen)
+	local t = typeOf(v)
+	if t == "function" or t == "thread" or t == "userdata" then error("a " .. t .. " cannot be sent through a remote", 0) end
+	if t ~= "table" then return v end
+	seen = seen or {}
+	if seen[v] then error("tables cannot be cyclic", 0) end
+	seen[v] = true
+	assert(getmetatable(v) == nil, "metatables are not sent through remotes")
+	local out, n, list = {}, #v, 0
+	for k in v do if type(k) == "number" then list += 1 elseif type(k) ~= "string" then error("remote tables take string keys", 0) end end
+	for k, x in v do
+		if n > 0 and type(k) ~= "number" then error("mixed tables lose their string keys in a remote", 0) end
+		out[k] = wire(x, seen)
+	end
+	assert(list == n, "arrays with holes are cut off by a remote")
+	seen[v] = nil
+	return out
+end
+local function wireAll(...)
+	local p = table.pack(...)
+	for i = 1, p.n do p[i] = wire(p[i]) end
+	return p
+end
+local function invokeAs(who, remote, ...)
+	local args = wireAll(...)
+	if R.serverDown then task.wait(1) error("HTTP 504", 2) end
+	local co = coroutine.running()
+	task.delay(LATENCY, function()
+		while not remote._OnServerInvoke do task.wait() end
+		local got = table.pack(xpcall(remote._OnServerInvoke, function(e) return debug.traceback(tostring(e)) end, who, table.unpack(args, 1, args.n)))
+		if not got[1] then report("server callback: " .. tostring(got[2])) end
+		task.wait(LATENCY)
+		resume(co, got)
+	end)
+	local got = coroutine.yield()
+	if not got[1] then error("the server callback failed", 2) end
+	local back = wireAll(table.unpack(got, 2, got.n))
+	return table.unpack(back, 1, back.n)
+end
+R.invokeAs = invokeAs
+METHODS.RemoteFunction = { InvokeServer = function(self, ...) return invokeAs(R.player, self, ...) end }
+METHODS.RemoteEvent = {
+	FireClient = function(self, who, ...)
+		assert(typeOf(who) == "Instance" and who._c == "Player", "FireClient: player argument must be a Player object")
+		local args = wireAll(...)
+		rawset(who, "_heard", args)
+		if who ~= R.player then return end
+		task.delay(LATENCY, function() fire(self.OnClientEvent, table.unpack(args, 1, args.n)) end)
+	end,
+	FireServer = function(self, ...)
+		local args = wireAll(...)
+		task.delay(LATENCY, function() fire(self.OnServerEvent, R.player, table.unpack(args, 1, args.n)) end)
+	end,
+}
+
+---------------------------------------------------------------- DataStores, kept in memory for as long as the session
+local stores = {}
+R.stores = stores
+R.storeMode = "ok" -- "unpublished": no stores at all; "denied": every request fails; "flaky": two of three fail
+local requests = 0
+local function plain(v, path)
+	local t = typeOf(v)
+	if t == "table" then
+		local out = {}
+		local n = #v
+		for k, x in v do
+			if n > 0 then assert(type(k) == "number", "DataStore: mixed table at " .. path) else assert(type(k) == "string", "DataStore: key " .. tostring(k) .. " at " .. path) end
+			out[k] = plain(x, path .. "." .. tostring(k))
+		end
+		return out
+	end
+	assert(v == nil or t == "string" or t == "boolean" or t == "number", "DataStore: cannot store " .. t .. " at " .. path)
+	if t == "number" then assert(v == v and math.abs(v) < math.huge, "DataStore: " .. tostring(v) .. " at " .. path) end
+	return v
+end
+local function request()
+	task.wait(0.08)
+	requests += 1
+	if R.storeMode == "denied" then error("403: Cannot write to DataStore from studio if API access is not enabled.", 0) end
+	if R.storeMode == "flaky" and requests % 3 ~= 0 then error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0) end
+end
+METHODS.DataStoreService = {
+	GetDataStore = function(_, name)
+		if R.storeMode == "unpublished" then error("You must publish this place to the web to access DataStore.", 0) end
+		stores[name] = stores[name] or {}
+		local d = create("DataStore")
+		rawset(d, "_rows", stores[name])
+		return d
+	end,
+}
+METHODS.GlobalDataStore = {
+	GetAsync = function(self, key) request() return plain(self._rows[key], key) end,
+	UpdateAsync = function(self, key, f)
+		assert(type(key) == "string" and #key <= 50, "DataStore: bad key")
+		request()
+		local co = coroutine.create(f)
+		local ok, new = coroutine.resume(co, plain(self._rows[key], key))
+		if not ok then error(new, 0) end
+		assert(coroutine.status(co) == "dead", "UpdateAsync: the callback cannot yield")
+		if new == nil then return nil end
+		self._rows[key] = plain(new, key)
+		return plain(new, key)
+	end,
+}
 METHODS.TextService = {
 	GetTextSize = function(_, text, size, font, frame)
 		assert(type(text) == "string" and type(size) == "number" and font.EnumType == "Font" and typeOf(frame) == "Vector2", "GetTextSize: bad arguments")
@@ -810,7 +952,12 @@ METHODS.BindableEvent = { Fire = function(self, ...) fire(self.Event, ...) end }
 ---------------------------------------------------------------- Random
 local Rm = newType("Random")
 local Random = {}
+R.seed = 1
 function Random.new(seed)
+	if seed == nil then
+		R.seed += 7919
+		seed = R.seed
+	end
 	return setmetatable({ s = bit32.band((seed or 1) * 2654435761 + 12345, 0xffffffff) }, Rm)
 end
 local function nextU(r)
@@ -843,19 +990,30 @@ camera._p.Name = "Camera"
 camera.Parent = workspace
 workspace._p.CurrentCamera = camera
 R.camera = camera
+game._p.JobId = "server-a"
 local players = game:GetService("Players")
-local player = create("Player")
-player._p.Name = "Player1"
+local function newPlayer(name, userId)
+	local p = create("Player")
+	p._p.Name, p._p.DisplayName, p._p.UserId = name, name, userId
+	create("PlayerGui").Parent = p
+	create("PlayerScripts").Parent = p
+	return p
+end
+local player = newPlayer("Player1", 1001)
 player.Parent = players
 players._p.LocalPlayer = player
-local playerGui = create("PlayerGui")
-playerGui.Parent = player
+R.player = player
+local playerGui = player.PlayerGui
 setLive(playerGui, true)
-local playerScripts = create("PlayerScripts")
-playerScripts.Parent = player
+local playerScripts = player.PlayerScripts
 
+-- Server and client each get their own copy of every module, as in the real thing.
+local requirers = {}
+local function requirerFor(side)
+if requirers[side] then return requirers[side] end
 local loaded = {}
-local function requireModule(m)
+local requireModule
+function requireModule(m)
 	assert(typeOf(m) == "Instance" and m._c == "ModuleScript", "require expects a ModuleScript")
 	local rec = loaded[m]
 	if rec then
@@ -864,12 +1022,101 @@ local function requireModule(m)
 	end
 	rec = { busy = true }
 	loaded[m] = rec
-	rec.value = MODULES[m._source](m)
+	rec.value = MODULES[m._source](m, requireModule)
 	assert(rec.value ~= nil, m.Name .. ": Module code did not return exactly one value")
 	rec.busy = false
 	return rec.value
 end
-R.require = requireModule
+requirers[side] = requireModule
+return requireModule
+end
+R.require = requirerFor("client")
+R.requirerFor = requirerFor
+
+---------------------------------------------------------------- characters: a blocky stand-in that walks on the server's invisible floor
+local LIMBS = { { "Head", 0, 1.5, 1.2, 1.2, 1.2, "F0C8A0" }, { "Torso", 0, 0, 2, 2, 1, "3C8CE0" }, { "Left Arm", -1.5, 0, 1, 2, 1, "F0C8A0" }, { "Right Arm", 1.5, 0, 1, 2, 1, "F0C8A0" }, { "Left Leg", -0.5, -2, 1, 2, 1, "344058" }, { "Right Leg", 0.5, -2, 1, 2, 1, "344058" } }
+local walkers = {}
+local move = { x = 0, z = 0, yaw = 0, pitch = 0.42, zoom = 17 }
+local function spawnCharacter(p)
+	if not p._par then return end
+	local at = workspace:FindFirstChild("Spawn", true)
+	local home = if at then at.CFrame.Position + v3(0, at.Size.Y / 2 + 3, 0) else v3(0, 3, 0)
+	if p._p.Character then p._p.Character:Destroy() end
+	local m = create("Model")
+	m.Name = p.Name
+	local root = create("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size, root.Transparency = v3(2, 2, 1), 1
+	root.CFrame = CFrame.new(home)
+	root.Parent = m
+	local limbs = {}
+	for i, q in LIMBS do
+		local b = create("Part")
+		b.Name = q[1]
+		b.Size, b.Color = v3(q[4], q[5], q[6]), Color3.fromHex(q[7])
+		b.Parent = m
+		limbs[i] = b
+	end
+	local h = create("Humanoid")
+	h.Parent = m
+	m.Parent = workspace
+	p._p.Character = m
+	walkers[p] = { root = root, limbs = limbs, h = h, face = 0, swing = 0, y = home.Y, stand = home.Y }
+	if p == player then
+		camera.CameraSubject = h
+		camera.CameraType = Enum.CameraType.Custom
+	end
+	fire(p.CharacterAdded, m)
+end
+R.spawnCharacter = spawnCharacter
+local function walk(dt)
+	local solids = workspace:FindFirstChild("PlazaSolids")
+	for p, w in walkers do
+		if w.root._dead or not p._par then
+			walkers[p] = nil
+			continue
+		end
+		local at = w.root.CFrame.Position
+		local dx, dz = 0, 0
+		if p == player and w.h.WalkSpeed > 0 and (move.x ~= 0 or move.z ~= 0) then
+			local s, c = math.sin(move.yaw), math.cos(move.yaw)
+			local n = math.sqrt(move.x ^ 2 + move.z ^ 2)
+			dx, dz = (move.x * c + move.z * s) / n, (-move.x * s + move.z * c) / n
+			w.face = math.atan2(-dx, -dz)
+			w.swing += dt * 9
+		else
+			w.swing *= 0.8
+		end
+		local step = w.h.WalkSpeed * dt
+		local to = v3(at.X + dx * step, at.Y, at.Z + dz * step)
+		local floor = 0
+		for _, s in (if solids then solids:GetChildren() else {}) do
+			if s.Name == "Step" then
+				local a, b = s.CFrame.Position, s.Size / 2
+				if math.abs(to.X - a.X) < b.X and math.abs(to.Z - a.Z) < b.Z then floor = math.max(floor, a.Y + b.Y) end
+			end
+			if s.Name == "Wall" then
+				local a, b = s.CFrame.Position, s.Size / 2
+				if math.abs(to.X - a.X) < b.X + 1 and math.abs(to.Z - a.Z) < b.Z + 1 then to = at end
+			end
+		end
+		local base = CFrame.new(to.X, floor + 3, to.Z) * CFrame.Angles(0, w.face, 0)
+		w.root.CFrame = base
+		for i, q in LIMBS do
+			local a = if i > 2 then 0.7 * math.sin(w.swing) * (if i == 3 or i == 6 then 1 else -1) else 0
+			w.limbs[i].CFrame = base * CFrame.new(q[2], q[3] + (if i > 2 then q[5] / 2 else 0), 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, if i > 2 then -q[5] / 2 else 0, 0)
+		end
+	end
+	-- the engine's own follow camera
+	if camera.CameraType == Enum.CameraType.Custom and camera.CameraSubject then
+		local w = walkers[player]
+		if w then
+			local from = w.root.CFrame.Position + v3(0, 1.5, 0)
+			local look = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-move.pitch, 0, 0)
+			camera.CFrame = CFrame.new(from) * look * CFrame.new(0, 0, move.zoom)
+		end
+	end
+end
 
 local function ensurePath(path)
 	local at = game
@@ -890,13 +1137,58 @@ end
 
 ---------------------------------------------------------------- Host interface
 local api = {}
+function api.move(x, z) move.x, move.z = x, z end
+function api.look(yaw, pitch, zoom) move.yaw, move.pitch, move.zoom = yaw or move.yaw, math.clamp(pitch or move.pitch, -0.2, 1.3), zoom or move.zoom end
+function api.turn(dx, dy) api.look(move.yaw - dx, move.pitch + dy) end
+function api.seed(n) R.seed = n end
+function api.join(name, userId)
+	local p = newPlayer(name, userId)
+	p.Parent = players
+	fire(players.PlayerAdded, p)
+	task.delay(0.2, spawnCharacter, p)
+	return p
+end
+function api.leave(name)
+	local p = players:FindFirstChild(name)
+	fire(players.PlayerRemoving, p)
+	if p._p.Character then p._p.Character:Destroy() end
+	p.Parent = nil
+end
+-- Writes a save as if the player had been here before: "cash=1e6;pens=5;have=fox:gold,bee:normal"
+function api.putSave(spec)
+	local d = { counts = {}, found = {}, last = R.os.time() }
+	for _, part in string.split(spec, ";") do
+		local k, v = table.unpack(string.split(part, "="))
+		if k == "have" then
+			for _, key in string.split(v, ",") do
+				d.counts[key] = (d.counts[key] or 0) + 1
+				d.found[string.split(key, ":")[1]] = true
+			end
+		else
+			d[k] = tonumber(v)
+		end
+	end
+	stores.ThrowSequence_v1 = stores.ThrowSequence_v1 or {}
+	stores.ThrowSequence_v1["p" .. player.UserId] = { data = d }
+end
+function api.down(v) R.serverDown = v end
+function api.where() local w = walkers[player] local p = w.root.CFrame.Position return string.format("%.1f %.1f", p.X, p.Z) end
+function api.attr(name, key) local p = players:FindFirstChild(name) return tostring(p and p:GetAttribute(key)) end
+function api.setting(what) return tostring(if what == "touch" then game:GetService("GuiService").TouchControlsEnabled elseif what == "camera" then camera.CameraType.Name elseif what == "speed" then player._p.Character:FindFirstChild("Humanoid").WalkSpeed else R.lastSound) end
+function api.close()
+	for _, f in game._closers or {} do task.spawn(f) end
+end
+R.newPlayer = newPlayer
 function api.addScript(source, class, pathStr, name)
 	local s = create(class)
 	s._p.Name = name
 	rawset(s, "_source", source)
 	s.Parent = ensurePath(string.split(pathStr, "/"))
-	if class == "LocalScript" then
-		task.defer(function() MODULES[source](s) end)
+	if class == "Script" then
+		task.defer(function() MODULES[source](s, requirerFor("server")) end)
+		task.delay(0.25, spawnCharacter, player)
+	elseif class == "LocalScript" then
+		task.delay(0.02, function() if not workspace:GetAttribute("ServerOnly") then MODULES[source](s, requirerFor("client")) end end)
 	end
 end
 function api.resize(w, h)
@@ -904,8 +1196,56 @@ function api.resize(w, h)
 	dirty[camera] = true
 	propChanged(camera, "ViewportSize")
 end
+-- The button on top at a point of the screen.
+local function buttonAt(x, y)
+	local best
+	local screens = {}
+	for _, g in playerGui._ch do if g._isa.ScreenGui and g.Enabled then table.insert(screens, g) end end
+	table.sort(screens, function(a, b) return if a.DisplayOrder == b.DisplayOrder then a._id < b._id else a.DisplayOrder < b.DisplayOrder end)
+	local function visit(o)
+		if o._isa.GuiObject then
+			if not o.Visible then return end
+			if o._isa.GuiButton then
+				local l, t, w, h = absRect(o)
+				if x >= l and x < l + w and y >= t and y < t + h then best = o end
+			end
+		end
+		local kids = {}
+		for _, c in o._ch do if c._isa.GuiObject then table.insert(kids, c) end end
+		table.sort(kids, function(a, b) return if a.ZIndex == b.ZIndex then a._id < b._id else a.ZIndex < b.ZIndex end)
+		for _, c in kids do visit(c) end
+	end
+	for _, g in screens do visit(g) end
+	return best
+end
+function api.buttonAt(x, y) local b = buttonAt(x, y) return b and b.Name or "" end
+-- Where a button is, by name: "x y", or "" when it cannot be seen.
+function api.find(name)
+	local got = ""
+	local function visit(o)
+		if o._isa.ScreenGui and not o.Enabled or o._isa.GuiObject and not o.Visible then return end
+		if o.Name == name then
+			local l, t, w, h = absRect(o)
+			got = string.format("%.1f %.1f", l + w / 2, t + h / 2)
+		end
+		for _, c in o._ch do visit(c) end
+	end
+	visit(playerGui)
+	return got
+end
 function api.input(kind, key, x, y)
 	local uis = game:GetService("UserInputService")
+	if kind == "MouseButton1" or kind == "Touch" then
+		local b = buttonAt(x, y)
+		if b then
+			local obj = { KeyCode = Enum.KeyCode.Unknown, UserInputType = Enum.UserInputType[kind], Position = v3(x, y, 0), UserInputState = Enum.UserInputState.Begin }
+			fire(b.MouseButton1Down, x, y)
+			fire(uis.InputBegan, obj, true)
+			fire(b.MouseButton1Click)
+			fire(b.Activated, obj, 1)
+			return
+		end
+	end
 	local obj = { KeyCode = if key ~= "" then Enum.KeyCode[key] else Enum.KeyCode.Unknown, UserInputType = Enum.UserInputType[kind], Position = v3(x, y, 0), UserInputState = Enum.UserInputState.Begin }
 	fire(uis.InputBegan, obj, false)
 end
@@ -923,6 +1263,8 @@ local function flushDeferred()
 end
 function api.advance(dt)
 	now += dt
+	stepStart = os.clock()
+	walk(dt)
 	local rs = game:GetService("RunService")
 	for _, s in table.clone(steps) do task.spawn(s.f, dt) end
 	fire(rs.RenderStepped, dt)
@@ -945,7 +1287,7 @@ end
 local GUIPROPS = {
 	"AnchorPoint", "Position", "Size", "Rotation", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "ZIndex", "ClipsDescendants", "LayoutOrder",
 	"Text", "TextColor3", "TextTransparency", "TextSize", "Font", "TextXAlignment", "TextYAlignment", "TextStrokeTransparency", "GroupTransparency", "GroupColor3",
-	"CornerRadius", "Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "BorderStrokePosition", "Enabled", "Offset", "DisplayOrder", "CanvasSize", "Face", "Adornee", "AlwaysOnTop", "LightInfluence", "StudsOffset", "StudsOffsetWorldSpace",
+	"CornerRadius", "Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "BorderStrokePosition", "Enabled", "Offset", "DisplayOrder", "CanvasSize", "Face", "Adornee", "AlwaysOnTop", "LightInfluence", "StudsOffset", "StudsOffsetWorldSpace", "TextScaled", "MaxDistance", "Ambient", "LightColor", "LightDirection",
 }
 local function enc(v)
 	local t = typeOf(v)
@@ -982,8 +1324,9 @@ function api.flush()
 		if k == "part" then
 			local shape = if o._c == "WedgePart" then "W" elseif o._c == "CornerWedgePart" then "K" else SHAPE[o.Shape.Name]
 			local c, s, col = o.CFrame, o.Size, o.Color
-			local hl = o._par
-			table.insert(out, string.format("P\t%d\t%s\t%s\t%.4f\t%.4f\t%.4f\t%.4f\t%.4g\t%.4g\t%.4g\t%.3f\t%.3f\t%.3f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%d",
+			local vf = viewportOf(o)
+			local hl = vf or o._par
+			table.insert(out, string.format((if vf then "V" else "P") .. "\t%d\t%s\t%s\t%.4f\t%.4f\t%.4f\t%.4f\t%.4g\t%.4g\t%.4g\t%.3f\t%.3f\t%.3f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%.5f\t%d",
 				o._id, shape, MATS[o.Material.Name] or "P", o.Transparency, col.R, col.G, col.B, s.X, s.Y, s.Z,
 				c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], hl and hl._id or 0))
 		elseif k == "gui" or k == "fx" or k == "hl" then
@@ -1003,7 +1346,10 @@ function api.flush()
 			table.insert(out, table.concat({ "L", enc(o.OutdoorAmbient), enc(o.Ambient), enc(o.Brightness), enc(o.ClockTime), enc(o.GeographicLatitude), enc(o.FogColor), enc(o.FogStart), enc(o.FogEnd), enc(o.ExposureCompensation), enc(o.ColorShift_Top) }, "\t"))
 		elseif k == "cam" then
 			local c = o.CFrame
-			table.insert(out, string.format("K\t%.5f\t%.4f\t%.4f\t%.4f\t%s", o.FieldOfView, c[1], c[2], c[3], table.concat(c, "\t", 4, 12)))
+			local vf = viewportOf(o)
+			if vf or o == camera then
+				table.insert(out, string.format("%s\t%.5f\t%.4f\t%.4f\t%.4f\t%s", if vf then "W\t" .. vf._id else "K", o.FieldOfView, c[1], c[2], c[3], table.concat(c, "\t", 4, 12)))
+			end
 		end
 	end
 	table.clear(dirty)
@@ -1044,7 +1390,7 @@ function api.texts()
 	local function walk(o)
 		if o:IsA("ScreenGui") and not o.Enabled then return end
 		if o:IsA("GuiObject") and not o.Visible then return end
-		if o:IsA("TextLabel") and o.TextTransparency < 0.95 and o.Text ~= "" then table.insert(out, o.Name .. "=" .. o.Text) end
+		if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.TextTransparency < 0.95 and o.Text ~= "" then table.insert(out, o.Name .. "=" .. o.Text) end
 		for _, c in o:GetChildren() do walk(c) end
 	end
 	walk(game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui"))
@@ -1057,4 +1403,7 @@ end
 function api.time() return now end
 R.api = api
 R.time = function() return now end
+local EPOCH = 1790000000
+-- game time plus whatever the current step has really taken, so code that watches its own budget works
+R.os = { clock = function() return now + (os.clock() - stepStart) end, time = function(t) return if t then os.time(t) else math.floor(EPOCH + (R.skipped or 0) + now) end, date = os.date }
 return R

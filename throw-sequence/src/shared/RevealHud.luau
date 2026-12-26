@@ -1,10 +1,12 @@
 -- Rarity counter, luck headings, the name that fills in letter by letter, and the result.
 local Ui = require(script.Parent.Ui)
 local Timeline = require(script.Parent.Timeline)
+local Rules = require(script.Parent.Rules)
 local hex = Color3.fromHex
 local RevealHud = {}
 RevealHud.__index = RevealHud
 
+local UNIT = 639 / Ui.unitWidth(Timeline.NAME) -- size of the name's lettering
 local HEADINGS = {
 	{ 442.8, "LUCKY!", 138, -3, 1.5, { hex("FFF2C4"), hex("E8C77A") } },
 	{ 461, "SUPER LUCKY!", 262, 3.5, 1.55, { hex("FF3E62"), hex("C81440") } },
@@ -41,38 +43,86 @@ function RevealHud.new(playerGui: any)
 		self.headings[i] = t
 	end
 
-	-- name slots, spaced by the finished name so nothing moves as letters arrive
-	local name = Timeline.NAME
-	local unit = 639 / Ui.unitWidth(name)
+	-- enough name slots for the longest name
 	self.slots = {}
-	local x = 640 - 639 / 2
-	for i = 1, #name do
-		local ch = string.sub(name, i, i)
-		local w = Ui.unitWidth(string.sub(name, 1, i)) * unit - Ui.unitWidth(string.sub(name, 1, i - 1)) * unit
-		if ch ~= " " then
-			local slot = {}
-			slot.back = L:frame(low, { name = "SlotEdge", x = x - 3.4, y = 567.6, w = w + 6.8, h = 13.4, r = 5, color = Ui.INK, z = 1 })
-			slot.bar = L:frame(low, { name = "Slot", x = x + 0.9, y = 571.2, w = w - 1.8, h = 6.2, r = 2, color = hex("F6F6F4"), z = 2 })
-			slot.letter = L:title(low, { name = "Letter", text = ch, size = unit, cx = x + w / 2, cy = 553, stroke = 4.4, drop = 1.6, z = 4, w = 120 })
-			self.slots[i] = slot
-		end
-		x += w
+	for i = 1, #Timeline.NAME do
+		local slot = {}
+		slot.back = L:frame(low, { name = "SlotEdge", w = 10, h = 13.4, r = 5, color = Ui.INK, z = 1 })
+		slot.bar = L:frame(low, { name = "Slot", w = 10, h = 6.2, r = 2, color = hex("F6F6F4"), z = 2 })
+		slot.letter = L:title(low, { name = "Letter", text = "", size = UNIT, cx = 640, cy = 553, stroke = 4.4, drop = 1.6, z = 4, w = 120 })
+		self.slots[i] = slot
 	end
 
 	-- result
+	local small = 261 / Ui.unitWidth("$15.5Ocd/s (x2)")
+	self.small = small
 	self.result = {
-		L:title(low, { name = "Variant", text = "RUBY", width = 81, cx = 640, cy = 499, stroke = 4, drop = 1.4, z = 6, gradient = { hex("FF8A84"), hex("D83A5E") } }),
-		L:title(low, { name = "Name", text = name, width = 639, cx = 640, cy = 552, stroke = 5, drop = 2, z = 6, gradient = { { 0, hex("F8DC6C") }, { 0.5, hex("EDB54A") }, { 1, hex("C87E2A") } } }),
-		L:title(low, { name = "Rarity", text = "INFINITE", width = 154, cx = 640, cy = 609, stroke = 4, drop = 1.4, z = 6, gradient = { hex("D4FBF4"), hex("9CECEC") } }),
+		L:title(low, { name = "Variant", text = "RUBY", width = 81, cx = 640, cy = 499, stroke = 4, drop = 1.4, z = 6, w = 400, gradient = { hex("FF8A84"), hex("D83A5E") } }),
+		L:title(low, { name = "Name", text = Timeline.NAME, width = 639, cx = 640, cy = 552, stroke = 5, drop = 2, z = 6, gradient = { { 0, hex("F8DC6C") }, { 0.5, hex("EDB54A") }, { 1, hex("C87E2A") } } }),
+		L:title(low, { name = "Rarity", text = "INFINITE", width = 154, cx = 640, cy = 609, stroke = 4, drop = 1.4, z = 6, w = 400, gradient = { hex("D4FBF4"), hex("9CECEC") } }),
+		L:title(low, { name = "Income", text = "$1/s", size = small, cx = 640, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, w = 300, gradient = { hex("C8F46C"), hex("7ED83A") } }),
+		L:title(low, { name = "Bonus", text = "(x2)", size = small, cx = 640, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, gradient = { hex("FFE86A"), hex("EFBE34") } }),
 	}
-	local income = 261
-	local rate, bonus = "$15.5Ocd/s", " (x2)"
-	local u = income / Ui.unitWidth(rate .. bonus)
-	local left = 640 - income / 2
-	table.insert(self.result, L:title(low, { name = "Income", text = rate, size = u, cx = left, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, gradient = { hex("C8F46C"), hex("7ED83A") } }))
-	table.insert(self.result, L:title(low, { name = "Bonus", text = "(x2)", size = u, cx = left + Ui.unitWidth(rate .. " ") * u, cy = 654, align = "left", stroke = 4, drop = 1.4, z = 6, gradient = { hex("FFE86A"), hex("EFBE34") } }))
+	self:setResult(Rules.REFERENCE)
 	self:reset()
 	return self
+end
+-- What this reveal ends on. Without `cap` it plays as in the recording; otherwise the counter
+-- stops at frame `cap` of the recording, where it reads this creature's odds.
+function RevealHud:setResult(r: any, cap: number?, from: number?)
+	self.r, self.cap = r, cap
+	local name = r.name
+	-- slots are spaced by the finished name so nothing moves as letters arrive
+	local x = 640 - Ui.unitWidth(name) * UNIT / 2
+	self.used = {}
+	for i, slot in self.slots do
+		local ch = string.sub(name, i, i)
+		if ch ~= "" then
+			local w = Ui.unitWidth(string.sub(name, 1, i)) * UNIT - (if i > 1 then Ui.unitWidth(string.sub(name, 1, i - 1)) * UNIT else 0)
+			if ch ~= " " then
+				slot.back:move(x - 3.4, 567.6)
+				slot.back:resize(w + 6.8, 13.4)
+				slot.bar:move(x + 0.9, 571.2)
+				slot.bar:resize(w - 1.8, 6.2)
+				slot.letter:setText(ch)
+				slot.letter:move(x + w / 2, 553)
+				self.used[i] = slot
+			end
+			x += w
+		end
+	end
+	if cap then
+		-- letters turn up one by one in a mixed order while the counter climbs
+		local order = {}
+		for i in self.used do
+			table.insert(order, i)
+		end
+		table.sort(order, function(a, b)
+			return (a * 7919) % 31 * 100 + a < (b * 7919) % 31 * 100 + b
+		end)
+		local a = (from or cap) + (cap - (from or cap)) * 0.3
+		self.slotsFrom = a
+		self.letters = {}
+		for k, i in order do
+			self.letters[k] = { a + (cap - a) * k / (#order + 1), i }
+		end
+	else
+		self.slotsFrom, self.letters = 498, Timeline.LETTERS
+	end
+
+	local variant, title, rarity, income, bonus = table.unpack(self.result)
+	local v, c = Rules.variantById[r.variant].colors, Rules.RARITY[r.rarity]
+	variant:setText(r.variantName)
+	variant:setColors(seq(hex(v[1]), hex(v[2])))
+	title:setText(name)
+	rarity:setText(r.rarity)
+	rarity:setColors(seq(hex(c[1]), hex(c[2])))
+	income:setText(r.income)
+	bonus:setText(r.bonus)
+	local whole = r.income .. (if r.bonus ~= "" then " " .. r.bonus else "")
+	local left = 640 - Ui.unitWidth(whole) * self.small / 2
+	income:move(left, 654)
+	bonus:move(left + Ui.unitWidth(r.income .. " ") * self.small, 654)
 end
 function RevealHud:show(v: boolean)
 	if self.layer.gui.Enabled ~= v then
@@ -104,7 +154,9 @@ function RevealHud:reset()
 end
 
 function RevealHud:update(f: number)
-	local text = "1 in " .. Timeline.commas(Timeline.odds(f))
+	-- how far the counter and its headings have got; stays put once the creature is out
+	local reached = math.min(f, self.cap or f)
+	local text = "1 in " .. Timeline.commas(if f >= 680 then self.r.odds else math.min(Timeline.odds(reached), self.r.odds))
 	if text ~= self.text then
 		self.text = text
 		self.counter:setText(text)
@@ -113,7 +165,7 @@ function RevealHud:update(f: number)
 	-- the counter thumps once per second while it climbs, harder on each heading
 	local current = 0
 	for i, h in HEADINGS do
-		if f >= h[1] then
+		if reached >= h[1] then
 			current = i
 		end
 	end
@@ -164,9 +216,9 @@ function RevealHud:update(f: number)
 	end
 
 	-- name
-	local slotsOn = f >= 498 and f < 680
+	local slotsOn = f >= self.slotsFrom and f < 680
 	if slotsOn or self.slotState then
-		for i, s in self.slots do
+		for _, s in self.used do
 			if s.filled == nil and slotsOn then
 				s.back:show(true)
 				s.bar:show(true)
@@ -176,9 +228,9 @@ function RevealHud:update(f: number)
 		self.slotState = slotsOn
 	end
 	if slotsOn then
-		for _, q in Timeline.LETTERS do
+		for _, q in self.letters do
 			local s = self.slots[q[2]]
-			if f >= q[1] and s.filled == false then
+			if s and f >= q[1] and s.filled == false then
 				s.filled = true
 				s.at = f
 				s.back:show(false)

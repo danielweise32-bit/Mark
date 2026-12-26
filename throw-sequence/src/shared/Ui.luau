@@ -251,7 +251,30 @@ function Layer:text(parent: any, o: any): any
 	if o.align == "left" then
 		return finish(self, parent, item, { name = o.name, x = o.cx, y = o.cy - size / 2, w = w, h = size, z = o.z, stroke = o.stroke, strokeColor = o.strokeColor, gradient = o.gradient, gradientRotation = o.gradientRotation, rotation = o.rotation })
 	end
+	if o.align == "right" then
+		return finish(self, parent, item, { name = o.name, x = o.cx - w, y = o.cy - size / 2, w = w, h = size, z = o.z, stroke = o.stroke, strokeColor = o.strokeColor, gradient = o.gradient, gradientRotation = o.gradientRotation, rotation = o.rotation })
+	end
 	return finish(self, parent, item, { name = o.name, cx = o.cx, cy = o.cy, w = w, h = size, z = o.z, stroke = o.stroke, strokeColor = o.strokeColor, gradient = o.gradient, gradientRotation = o.gradientRotation, rotation = o.rotation })
+end
+
+-- Window onto a few parts of its own.
+function Layer:viewport(parent: any, o: any): any
+	local v = Instance.new("ViewportFrame")
+	v.BackgroundTransparency = 1
+	v.Ambient = Color3.new(0.78, 0.78, 0.78)
+	v.LightColor = Color3.new(0.5, 0.5, 0.5)
+	v.LightDirection = Vector3.new(-0.4, -1, -0.7)
+	return finish(self, parent, setmetatable({ inst = v, layer = self, kind = "frame" }, Item), o)
+end
+
+-- Invisible area that can be clicked, tapped or picked with a gamepad.
+function Layer:button(parent: any, o: any): any
+	local b = Instance.new("TextButton")
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BackgroundTransparency = 1
+	b.Activated:Connect(o.on)
+	return finish(self, parent, setmetatable({ inst = b, layer = self, kind = "frame" }, Item), { name = o.name, x = o.x, y = o.y, w = o.w, h = o.h, z = o.z or 20 })
 end
 
 -- Heavy outlined lettering with the short dark lower edge.

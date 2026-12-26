@@ -8,7 +8,7 @@ const WANT = `Part WedgePart CornerWedgePart Model Folder Camera Workspace Light
 StarterGui StarterPlayer ReplicatedStorage RunService UserInputService ContextActionService TweenService TextService GuiService
 ScreenGui SurfaceGui BillboardGui Frame TextLabel TextButton ImageLabel CanvasGroup UICorner UIStroke UIGradient UIPadding UIScale
 Highlight BloomEffect ColorCorrectionEffect ColorGradingEffect Sky Atmosphere PointLight Attachment Beam Trail ParticleEmitter Sound SoundService
-LocalScript ModuleScript Script BindableEvent NumberValue DataModel ContentProvider HapticService SpecialMesh InputObject Tween StarterPlayerScripts Terrain`.split(/\s+/);
+LocalScript ModuleScript Script RemoteEvent RemoteFunction DataStoreService GlobalDataStore DataStore ServerScriptService ServerStorage SpawnLocation Humanoid StringValue IntValue ViewportFrame HttpService Debris BindableEvent NumberValue DataModel ContentProvider HapticService SpecialMesh InputObject Tween StarterPlayerScripts Terrain`.split(/\s+/);
 const num = (n) => (Number.isInteger(n) ? String(n) : String(+n.toFixed(6)));
 function lit(v, enumName) {
   if (v == null) return null;
