@@ -514,6 +514,11 @@ local function trial(H: any, F: any, i: number)
 	end
 	-- the board faces up the valley and towards the middle, where you come from
 	local cf = CFrame.new(b + V(0, 0, -6.4)) * CFrame.Angles(0, math.pi, 0)
+	if site.course then
+		-- beside the way to the first stone, turned towards the pad
+		local side = if i == 9 then -1 else 1
+		cf = CFrame.new(b + V(side * 8.6, 0, -3.6)) * CFrame.Angles(0, math.pi - side * 0.7, 0)
+	end
 	Sign.post(H, cf, 13, 6.4, 3, hex("4A34C8"), {
 		{ t.title, if #t.title > 15 then 1.3 else 1.7, hex("FFE45C") },
 		{ RULE[t.kind](t), 1.05 },
@@ -557,7 +562,7 @@ local function climb(H: any, F: any, i: number)
 			end
 		elseif i == 7 then
 			-- basalt columns out of the lava
-			local low = if p.X > L then FY else 25
+			local low = if p.X - s / 2 > L then FY else 25
 			Kit.post(H, V(p.X, low, p.Z), p.Y - low, s, Kit.side(hex(if k % 2 == 0 then "4A3460" else "3A2A4E")))
 			Kit.post(F, V(p.X, p.Y, p.Z), 0.12, s * 0.8, Kit.top(hex("6A5480")))
 			Kit.post(F, V(p.X, p.Y - 1.2, p.Z), 0.5, s + 0.3, hex("FF8A2C"), NEON)
@@ -570,10 +575,16 @@ local function climb(H: any, F: any, i: number)
 	end
 	if i == 7 then
 		-- the lava lake under it
-		Kit.box(F, L, FY, -(7 - 1) * 400 - 232, 22, FY + 0.5, -(7 - 1) * 400 - 328, hex("FF6A1C"), NEON)
-		for k = 0, 21 do
-			local x, z = L + 4 + (k * 17 % 52), -(7 - 1) * 400 - 237 - (k * 29 % 88)
-			Kit.box(F, x, FY + 0.5, z, x + 5, FY + 0.6, z + 5, hex(if k % 2 == 0 then "FFA03A" else "FF8424"), NEON)
+		local q = Layout.LAVA
+		Kit.box(F, q.x0, FY, Layout.z(7, q.d0), q.x1, FY + 0.5, Layout.z(7, q.d1), hex("FF6A1C"), NEON)
+		for k = 0, 15 do
+			local x, z = q.x0 + 1 + (k * 11 % 24), Layout.z(7, q.d0 + 3 + (k * 29 % 76))
+			Kit.box(F, x, FY + 0.5, z, x + 4, FY + 0.6, z - 5, hex(if k % 2 == 0 then "FFA03A" else "FF8424"), NEON)
+		end
+		-- a kerb of dark rock round it
+		for k = 0, 10 do
+			local z = Layout.z(7, q.d0 + 4 + k * 7.7)
+			Kit.box(F, q.x1 - 0.6, FY, z - 3.4, q.x1 + 2 + (k % 2) * 0.8, FY + 1.2 + (k * 7 % 3) * 0.4, z + 3.4, Kit.side(hex(if k % 2 == 0 then "4A3460" else "3A2A4E")))
 		end
 	end
 end

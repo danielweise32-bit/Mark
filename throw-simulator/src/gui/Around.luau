@@ -254,7 +254,7 @@ function Around.step(dt: number)
 			Around.toastLayer.gui.Enabled = false
 		else
 			local k = 0.7 + 0.3 * math.min(1, m.age / 0.16, (m.life - m.age) / 0.2)
-			local y = if Bus.window then 27 elseif q then 186 elseif Bus.aiming then 86 else 60
+			local y = if Bus.window then 27 elseif q then 186 elseif Bus.aiming then 34 else 60
 			Around.toastEdge:move(640, y)
 			Around.toastFace:move(640, y)
 			Around.toastText:move(640, y)

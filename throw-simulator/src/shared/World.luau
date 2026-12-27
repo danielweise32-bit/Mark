@@ -20,12 +20,22 @@ local L, R, FY, LEDGE = Config.LEFT_X, Config.RIGHT_X, Config.FLOOR_Y, Config.LE
 
 local World = {}
 World.__index = World
-World.STEPS = 24 -- pauses while the lobby and the first world go up; drives the loading bar
+World.STEPS = 32 -- pauses while the lobby and the first world go up; drives the loading bar
 
 -- Steps over the slope that leads from the lane up to a ledge.
 local function stairs(H: any, i: number, a: Color3, b: Color3)
 	for _, s in Layout.STAIRS do
-		Lobby.steps(H, s.x0, s.x1, Layout.z(i, s.d0), FY, Layout.z(i, s.d1), Layout.ledgeY(i), a, b)
+		local y, z = Layout.ledgeY(i), Layout.z(i, s.d1)
+		Lobby.steps(H, s.x0, s.x1, Layout.z(i, s.d0), FY, z, y, a, b)
+		-- the landing on two posts, with a rail at its open end
+		local dark = Kit.side(Kit.scale(Zones[i].pal.floor[1], 0.72))
+		Kit.box(H, s.x0, y - 1.5, z, s.x1, y, z - Layout.LANDING, a)
+		Kit.box(H, s.x0, y, z - Layout.LANDING + 0.8, s.x1, y + 2.6, z - Layout.LANDING, dark)
+		local x = if s.x0 < 0 then s.x1 else s.x0 + 0.8
+		Kit.box(H, x - 0.8, y, z, x, y + 2.6, z - Layout.LANDING, dark)
+		for _, q in { z - 0.4, z - Layout.LANDING + 1.6 } do
+			Kit.box(H, x - 1.4, FY, q, x - 0.2, y - 1.5, q - 1.2, dark)
+		end
 	end
 end
 

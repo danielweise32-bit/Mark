@@ -38,7 +38,14 @@ end
 
 -- Puts the patch around cell (a, b); `lay` places one stud and says whether it found ground.
 local function walk(p: any, a: number, b: number, key: any, lay: any)
-	if p.a == a and p.b == b and p.key == key then
+	local again = false
+	if not p.a or p.key ~= key or math.abs(p.a - a) + math.abs(p.b - b) > 4 then
+		p.tries, p.at = 5, os.clock() -- a new place: parts of the map may still be on their way
+	elseif p.tries > 0 and os.clock() - p.at > 0.4 then
+		p.tries, p.at = p.tries - 1, os.clock()
+		again = true
+	end
+	if p.a == a and p.b == b and p.key == key and not again then
 		return
 	end
 	p.a, p.b, p.key = a, b, key
@@ -46,10 +53,12 @@ local function walk(p: any, a: number, b: number, key: any, lay: any)
 	for i = a - p.n // 2, a + p.n // 2 do
 		for j = b - p.m // 2, b + p.m // 2 do
 			local c = p.cells[i % p.n][j % p.m]
-			if c.i ~= i or c.j ~= j or c.key ~= key then
+			if c.i ~= i or c.j ~= j or c.key ~= key or again and c.empty then
 				c.i, c.j, c.key = i, j, key
+				local cf = lay(c.part, i, j)
+				c.empty = cf == nil
 				table.insert(parts, c.part)
-				table.insert(cfs, lay(c.part, i, j) or AWAY)
+				table.insert(cfs, cf or AWAY)
 			end
 		end
 	end
@@ -78,7 +87,7 @@ function Studs:update(p: Vector3?)
 	walk(self.ground, math.floor(p.X / GAP), math.floor(p.Z / GAP), level, function(part, i, j)
 		local x, z = (i + 0.5) * GAP, (j + 0.5) * GAP
 		local r = Workspace:Raycast(V(x, level + 6, z), V(0, -22, 0), self.params)
-		if not r or r.Normal.Y < 0.98 or r.Instance.Material == Enum.Material.Neon then
+		if not r or r.Normal.Y < 0.98 or r.Instance.Material == Enum.Material.Neon or r.Instance:GetAttribute("Bare") then
 			return nil
 		end
 		part.Color = lighter(r.Instance.Color, if (i + j) % 2 == 0 then 0.16 else 0.1)

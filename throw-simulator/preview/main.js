@@ -19,7 +19,6 @@ async function boot() {
   await api.seed(+(q.get('seed') ?? Math.floor(Math.random() * 1e6)));
   const size = () => { const w = +(q.get('w') ?? innerWidth), h = +(q.get('h') ?? innerHeight); r.resize(w, h, +(q.get('dpr') ?? Math.min(2, devicePixelRatio))); return [w, h]; };
   let [w, h] = size(); await api.resize(w, h);
-  if (q.get('preview')) await api.attribute('ThrowPreview', true);
   const P = (window.preview = {
     api, r,
     async step(dt) { await api.advance(dt); const [t] = await api.flush(); r.apply(t); },
@@ -36,26 +35,52 @@ async function boot() {
   window.previewReady = true;
   if (q.get('manual')) return;
   addEventListener('resize', async () => { [w, h] = size(); await api.resize(w, h); });
+  // Every key, button and finger goes in as it is pressed and let go. On a touch screen the lower
+  // left is the engine's stick and the lower right its jump button; on a computer the right mouse
+  // button turns the camera and the wheel zooms, as in Roblox.
   let pend = [];
-  // walking: W A S D or the arrow keys, or drag from the lower left on a touch screen; dragging elsewhere turns the camera
-  const keys = new Set(), WALK = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-  const walk = () => { let x = 0, z = 0; for (const k of keys) { x += WALK[k][0]; z += WALK[k][1]; } return api.move(x, z); };
-  const drags = new Map();
+  const does = (f) => pend.push(f);
+  const KEYS = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Space: 'Space', Backspace: 'Backspace', Digit1: 'One', Digit2: 'Two', Digit3: 'Three', Digit4: 'Four', Digit5: 'Five', Digit6: 'Six', Digit7: 'Seven', Digit8: 'Eight', Digit9: 'Nine' };
+  const keyOf = (e) => KEYS[e.code] ?? (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : null);
+  const down = new Map(), jumpAt = () => [innerWidth - 85, innerHeight - 80, 48];
+  c2.addEventListener('contextmenu', (e) => e.preventDefault());
   c2.addEventListener('pointerdown', (e) => {
-    const stick = e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4;
-    drags.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, stick });
-    pend.push([e.pointerType === 'touch' ? 'Touch' : 'MouseButton1', '', e.clientX, e.clientY]);
+    c2.setPointerCapture(e.pointerId);
+    const touch = e.pointerType === 'touch', x = e.clientX, y = e.clientY, [jx, jy, jr] = jumpAt(), id = 'p' + e.pointerId;
+    const d = { x, y, x0: x, y0: y, touch, id, what: 'tap' };
+    if (!touch && e.button === 2) d.what = 'turn';
+    else if (touch && Math.hypot(x - jx, y - jy) < jr) d.what = 'jump';
+    else if (touch && x < innerWidth * 0.4 && y > innerHeight * 0.45) d.what = 'maybe'; // a button there comes first
+    down.set(e.pointerId, d);
+    does(async () => {
+      if (d.what === 'maybe') d.what = [await api.buttonAt(x, y)].flat()[0] ? 'tap' : 'stick';
+      if (d.what === 'jump') await api.jump(true);
+      else if (d.what === 'tap') { d.kind = touch ? 'Touch' : 'MouseButton1'; await api.press(d.kind, '', x, y, id); }
+    });
   });
-  addEventListener('pointermove', (e) => { const d = drags.get(e.pointerId); if (!d) return; if (d.stick) { const x = e.clientX - d.x0, y = e.clientY - d.y0; Math.hypot(x, y) > 8 ? api.move(x, y) : api.move(0, 0); } else api.turn((e.clientX - d.x) * 0.006, (e.clientY - d.y) * 0.005); d.x = e.clientX; d.y = e.clientY; });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (drags.get(e.pointerId)?.stick) api.move(0, 0); drags.delete(e.pointerId); });
-  addEventListener('keyup', (e) => { if (keys.delete(e.code)) walk(); });
-  addEventListener('blur', () => { keys.clear(); walk(); });
-  addEventListener('keydown', (e) => { if (e.repeat) return; if (WALK[e.code]) { keys.add(e.code); walk(); } if (e.code === 'Space') pend.push(['Keyboard', 'Space', 0, 0]); if (e.code === 'KeyP') pend.push(['Keyboard', 'P', 0, 0]); });
+  addEventListener('pointermove', (e) => {
+    const d = down.get(e.pointerId); if (!d) return;
+    const x = e.clientX, y = e.clientY, dx = x - d.x, dy = y - d.y; d.x = x; d.y = y;
+    does(async () => {
+      if (d.what === 'stick') { const a = x - d.x0, b = y - d.y0, n = Math.max(40, Math.hypot(a, b)); await api.move(a / n, b / n); }
+      else if (d.what === 'turn') await api.turn(dx * 0.006, dy * 0.005);
+      else if (d.what === 'tap') { await api.drag(d.kind, x, y, d.id); if (d.touch) await api.turn(dx * 0.008, dy * 0.006); }
+    });
+  });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => {
+    const d = down.get(e.pointerId); if (!d) return; down.delete(e.pointerId);
+    does(async () => { if (d.what === 'stick') await api.move(0, 0); else if (d.what === 'jump') await api.jump(false); else if (d.what === 'tap') await api.release(d.kind, '', e.clientX, e.clientY, d.id); });
+  });
+  let zoom = 12.5;
+  addEventListener('wheel', (e) => { zoom = Math.min(40, Math.max(4, zoom * (1 + Math.sign(e.deltaY) * 0.12))); does(() => api.look(undefined, undefined, zoom)); }, { passive: true });
+  addEventListener('keydown', (e) => { const k = keyOf(e); if (!k || e.ctrlKey || e.metaKey) return; e.preventDefault(); if (!e.repeat) does(() => api.press('Keyboard', k, 0, 0)); });
+  addEventListener('keyup', (e) => { const k = keyOf(e); if (k) does(() => api.release('Keyboard', k, 0, 0)); });
+  addEventListener('blur', () => does(async () => { await api.move(0, 0); await api.jump(false); for (const k of ['W', 'A', 'S', 'D', 'Up', 'Down', 'Left', 'Right', 'Space']) await api.release('Keyboard', k, 0, 0); }));
   let last = performance.now();
   for (;;) {
     const now = await new Promise(requestAnimationFrame);
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    for (const p of pend.splice(0)) await api.input(...p);
+    for (const f of pend.splice(0)) await f();
     await P.step(dt); P.render();
   }
 }

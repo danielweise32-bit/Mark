@@ -74,4 +74,40 @@ function out.give(what: string, n: number)
 	end
 	Profile.changed(rec)
 end
+-- Asks the server something directly, past the interface.
+function out.ask(name: string, ...: any)
+	task.spawn(R.invokeAs, ME, game:GetService("ReplicatedStorage").ThrowRemotes[name], ...)
+end
+-- Where the food in the air would come to rest from here: held in a glide, let be, or dived.
+function out.rests(y: number): number
+	local F = Bus.flight
+	if not F or not F.body then
+		return 0
+	end
+	local Flight = require(shared.Flight)
+	local b = table.clone(F.body)
+	while not b.rest do
+		Flight.step(b, 1 / 60, F.q, { x = 0, y = y }, Flight.flat)
+	end
+	return b.p.Z
+end
+function out.followers(): string
+	local o = {}
+	for _, f in require(ME.PlayerScripts.ThrowClient.Bodies).all[ME].pets do
+		table.insert(o, f.pos or Vector3.new(0, 0, 0))
+	end
+	return if #o > 0 then json(o) else "[]"
+end
+-- The stones of a climb with how near you have to get to each.
+function out.course(world: number): string
+	local S = Layout.SITES[world]
+	local o = {}
+	if S.pyramid then
+		o[1] = { S.pyramid.X, S.pyramid.Y + 25, S.pyramid.Z, 5 }
+	end
+	for i, q in S.course or {} do
+		o[i] = { q.at.X, q.at.Y, q.at.Z, 1.6 }
+	end
+	return json(o)
+end
 return out

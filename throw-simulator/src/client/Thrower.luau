@@ -53,7 +53,7 @@ function MAKE.spring(S: any)
 	for i = 0, 1 do
 		for q = -1, 1, 2 do
 			S:block(CFrame.new(q * 2.1, i * 3.4 - 2, 0) * CFrame.Angles(0, 0, -q * 0.8), V(6.4, 1.7, 1.6), g, NEON)
-			S:block(CFrame.new(q * 2.1, i * 3.4 - 2, 0.5) * CFrame.Angles(0, 0, -q * 0.8), V(7.2, 2.6, 1), Kit.side(hex("1C7A1E")))
+			S:block(CFrame.new(q * 2.1, i * 3.4 - 2, -0.5) * CFrame.Angles(0, 0, -q * 0.8), V(7.2, 2.6, 1), Kit.side(hex("1C7A1E")))
 		end
 	end
 end
@@ -163,6 +163,7 @@ local function finish(F: any)
 	if not F.detached then
 		home()
 		Bus.mode = "walk"
+		Thrower.rested = os.clock() + 0.5 -- so a click meant for the result is not the next throw
 	end
 	Bus.fire("throwOver")
 end
@@ -402,12 +403,12 @@ local function show(F: any, dt: number)
 			if t.got then
 				t.got += dt
 			end
-			if t.z > p.Z + 30 or t.got and t.got > 0.2 then
+			if t.z > p.Z + 30 or F.landed or t.got and t.got > 0.2 then
 				if t.puppet then
 					t.puppet:destroy()
 					t.puppet = nil
 				end
-			elseif not F.detached and not (t.got and t.got > 0.2) then
+			elseif not F.detached and not F.landed and not (t.got and t.got > 0.2) then
 				if not t.puppet then
 					t.puppet = Puppet.new("Thing", function(m)
 						MAKE[t.kind](Stage.new(m, CFrame.new(), 1))
@@ -473,6 +474,41 @@ local function follow(F: any, dt: number)
 	place(CFrame.lookAt(F.cam, F.aim) * CFrame.Angles(0, 0, -math.clamp(v.X, -60, 60) * 0.0016), 70 + math.min(16, speed * 0.03), dt)
 end
 
+-- On the platform the camera comes closer and looks past the right shoulder, as in the
+-- screenshot. It is still the player's own camera and turns freely.
+local NEAREST, FARTHEST = ME.CameraMinZoomDistance, ME.CameraMaxZoomDistance -- as set for the game
+local function shoulder(on: boolean, dt: number)
+	local rec = body()
+	if not rec then
+		return
+	end
+	local c = Workspace.CurrentCamera
+	local side = if on then c.CFrame.RightVector * 1.94 else V(0, 0, 0)
+	local want = rec.root.CFrame:VectorToObjectSpace(V(side.X, 0, side.Z))
+	local gap = want - rec.hum.CameraOffset
+	if gap.Magnitude > 0.002 then
+		rec.hum.CameraOffset += gap * math.min(1, dt * (if on then 14 else 8))
+	end
+	-- the limit pulls the camera in; afterwards it is let out to where it was
+	if on then
+		if not cam.far then
+			cam.far = math.max(8, (c.CFrame.Position - c.Focus.Position).Magnitude)
+			cam.limit = cam.far
+		end
+		cam.limit = math.max(8, cam.limit - dt * 16)
+		ME.CameraMaxZoomDistance = cam.limit
+	elseif cam.far then
+		cam.limit += dt * 16
+		ME.CameraMinZoomDistance = math.min(cam.limit, cam.far)
+		ME.CameraMaxZoomDistance = math.max(cam.limit, 8)
+		if cam.limit >= cam.far then
+			cam.far = nil
+			ME.CameraMinZoomDistance = NEAREST
+			ME.CameraMaxZoomDistance = FARTHEST
+		end
+	end
+end
+
 ---------------------------------------------------------------- stopping the meter
 -- On a screen a finger may also be turning the camera, so a throw is a short tap; what counts
 -- is where the marker was when the finger came down.
@@ -520,7 +556,15 @@ function Thrower.step(dt: number)
 	end
 	Sparks.step(dt)
 	local rec = body()
-	local aiming = Bus.ready and Bus.s ~= nil and rec ~= nil and Bus.hold == "food" and Thrower.now == nil and not Bus.window and (Bus.mode == "walk" or Bus.mode == "throw") and Layout.onPlatform(rec.root.Position)
+	-- whoever steps onto the platform with a weight takes the food out for it
+	local on = rec ~= nil and Layout.onPlatform(rec.root.Position)
+	if on ~= Thrower.on then
+		Thrower.on = on
+		if on and Bus.s and Bus.hold == "weight" and Bus.mode == "walk" then
+			Bus.equip(Bus.s.food)
+		end
+	end
+	local aiming = Bus.ready and Bus.s ~= nil and rec ~= nil and Bus.hold == "food" and Thrower.now == nil and not Bus.window and (Bus.mode == "walk" or Bus.mode == "throw") and on and os.clock() > (Thrower.rested or 0)
 	if Bus.aiming ~= aiming then
 		Bus.aiming = aiming
 		if aiming then
@@ -542,6 +586,7 @@ function Thrower.step(dt: number)
 			follow(F, dt)
 		end
 	elseif not cam.on then
+		shoulder(aiming, dt)
 		-- the platform is seen through the lens of the screenshot
 		local c = Workspace.CurrentCamera
 		local want = if aiming then Config.OPENING_FOV else Thrower.FOV

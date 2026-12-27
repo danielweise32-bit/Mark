@@ -64,7 +64,8 @@ local function lava(dt: number)
 	end
 	local p = root.Position
 	local d = -p.Z - 6 * 400
-	local over = p.X > -33 and p.X < 23 and d > 236 and d < 326
+	local q = Layout.LAVA
+	local over = p.X > q.x0 and p.X < q.x1 and d > q.d0 + 1 and d < q.d1 - 1
 	if not over then
 		if hum.FloorMaterial ~= Enum.Material.Air then
 			safe = root.CFrame

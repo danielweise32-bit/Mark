@@ -11,7 +11,8 @@ Flight.GRAVITY = 62
 Flight.DRAG = 0.05 -- share of the forward speed lost each second
 Flight.RADIUS = 1.1
 Flight.SIDE = 46 -- studs per second sideways at full steering
-Flight.LIMIT = 28 -- seconds after which a flight is over whatever happens
+Flight.LATE = 22 -- seconds after which food gets heavier and heavier
+Flight.LIMIT = 45 -- and after which a flight is over whatever happens
 Flight.FROM = V(-2, 6, 0) -- where the reference throw leaves the hand
 
 -- Launch velocity for a given forward speed: weak throws go up in an arc, strong ones flat and fast.
@@ -19,10 +20,10 @@ local function lift(speed: number): number
 	return math.clamp(26 + 0.16 * speed, 26, 112)
 end
 
-export type Body = { p: Vector3, v: Vector3, t: number, bounces: number, rest: boolean, still: number }
+export type Body = { p: Vector3, v: Vector3, t: number, bounces: number, rest: boolean, still: number, peak: number }
 
 function Flight.new(from: Vector3, speed: number, yaw: number): any
-	return { p = from, v = V(-math.sin(yaw) * speed, lift(speed), -math.cos(yaw) * speed), t = 0, bounces = 0, rest = false, still = 0 }
+	return { p = from, v = V(-math.sin(yaw) * speed, lift(speed), -math.cos(yaw) * speed), t = 0, bounces = 0, rest = false, still = 0, peak = from.Y }
 end
 
 -- One slice. `steer` is { x = -1..1 sideways, y = -1..1 dive or glide }. `hit(p, move)` returns
@@ -33,18 +34,20 @@ function Flight.step(b: any, dt: number, q: any, steer: any, hit: any): any
 	-- sideways: heads for the wanted speed, quicker with better steering
 	local want = steer.x * Flight.SIDE * q.steer
 	local vx = v.X + (want - v.X) * math.min(1, dt * 3.4 * math.sqrt(q.steer))
-	-- diving falls faster; gliding falls slower but costs speed
+	-- pulling back glides: on the way down it falls slower and gets farther. Pushing forward
+	-- dives: it comes down sooner, which is how you hit a target.
 	local g, drag = Flight.GRAVITY, Flight.DRAG
 	if v.Y < 0 then
 		g /= q.glide
 	end
-	if steer.y > 0 then
-		drag += 0.16 * steer.y
-		if v.Y < 0 then
-			g *= 1 - 0.45 * steer.y
-		end
+	b.peak = math.max(b.peak, b.p.Y)
+	if steer.y > 0 and v.Y < 0 then
+		g *= 1 - 0.42 * steer.y
 	elseif steer.y < 0 then
 		g *= 1 - 2.2 * steer.y
+	end
+	if b.t > Flight.LATE then
+		g *= 1 + (b.t - Flight.LATE) * 0.4 -- everything comes down in the end
 	end
 	v = V(vx, v.Y - g * dt, v.Z * (1 - drag * dt))
 	local move = v * dt
@@ -55,7 +58,10 @@ function Flight.step(b: any, dt: number, q: any, steer: any, hit: any): any
 		local into = v:Dot(n)
 		if n.Y > 0.6 then
 			-- the ground: spring back up, or roll once there is not enough left
-			local up = -into * math.min(0.82, 0.5 * q.bounce)
+			-- (as high as a plain fall from its highest point would, whether it dived or glided)
+			local fell = math.sqrt(2 * Flight.GRAVITY / q.glide * math.max(0, b.peak - at.Y))
+			local up = fell * math.min(0.82, 0.5 * q.bounce)
+			b.peak = at.Y
 			local keep = math.min(0.93, 0.76 + 0.06 * q.bounce)
 			b.bounces += 1
 			if up < 9 or b.bounces > 9 then
@@ -208,9 +214,7 @@ function Flight.furthest(speed: number, q: any, taken: any): number
 		return a.z > b.z
 	end)
 	local i = 1
-	local glide = table.clone(q)
-	glide.glide = q.glide * 1.9
-	local b = Flight.run(Flight.FROM, speed, glide, nil, function(body)
+	local b = Flight.run(Flight.FROM, speed, q, { x = 0, y = 1 }, function(body)
 		while list[i] and body.p.Z <= list[i].z do
 			Flight.take(body, list[i].kind, q)
 			i += 1

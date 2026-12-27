@@ -123,9 +123,9 @@ function W.foods.build(win: any)
 		c.word = L:text(c.level.top, { name = "LevelWord", text = "LEVEL UP", size = 14, w = half * 2, cx = (if i > 1 then half else cw - 16) / 2 - 4, cy = 11, stroke = 2.4, z = 8 })
 		-- not grown yet: the world it comes from is still closed
 		c.lock = L:frame(c.root, { name = "Lock", x = 0, y = 0, w = cw, h = h, clear = true, z = 9 })
-		Pieces.icon(L, c.lock, "lock", cw - 30, 84, 38, 1)
+		Pieces.icon(L, c.lock, "lock", cw / 2, 118, 36, 1)
 		local text = if f.world > 0 then "OPEN " .. Data.WORLDS[f.world].name else ""
-		c.need = L:text(c.lock, { name = "Need", text = text, size = Pieces.fit(text, 19, cw - 20), w = cw + 20, cx = cw / 2, cy = 141, stroke = 2.8, z = 2, color = hex("C8D0E4") })
+		c.need = L:text(c.lock, { name = "Need", text = text, size = Pieces.fit(text, 19, cw - 20), w = cw + 20, cx = cw / 2, cy = 154, stroke = 2.8, z = 2, color = hex("C8D0E4") })
 		win.cards[i] = c
 	end
 end
@@ -137,6 +137,7 @@ function W.foods.refresh(win: any, s: any)
 		tint(c, if open then CARD else LOCKED)
 		c.lock:show(not open)
 		c.level:show(open)
+		c.have:show(open)
 		local level = s.levels[f.id] or 0
 		c.power:setText(Pieces.multiple(Rules.foodPower(s, f.id)) .. " POWER")
 		c.have:setText(if i == 1 then "LEVEL " .. level else "LV " .. level .. "   YOU HAVE " .. (s.foods[f.id] or 0))
@@ -191,7 +192,7 @@ function W.workshop.refresh(win: any, s: any)
 end
 
 ---------------------------------------------------------------- weights
-W.gym = { title = "WEIGHTS", w = 1010, h = 560, pal = RED, spot = "trainer" }
+W.gym = { title = "WEIGHTS", w = 1010, h = 544, pal = RED, spot = "trainer" }
 function W.gym.build(win: any)
 	local w, h, gap = 236, 196, 8
 	for i, q in Data.WEIGHTS do
@@ -244,7 +245,7 @@ function W.gym.refresh(win: any, s: any)
 end
 
 ---------------------------------------------------------------- bag
-W.bag = { title = "BAG", w = 1000, h = 622, pal = BLUE }
+W.bag = { title = "BAG", w = 1000, h = 600, pal = BLUE }
 function W.bag.build(win: any)
 	local w, h, gap = 186, 160, 8
 	for i, f in Data.FOODS do
@@ -305,7 +306,7 @@ function W.animals.build(win: any)
 		local tone = Data.RARITY[a.rarity]
 		local c = card(win, win.x + 6 + ((i - 1) % 5) * (w + gap), win.y + 5 + ((i - 1) // 5) * (h + gap), w, h)
 		c.lit = { hex(tone[1]):Lerp(hex(tone[2]), 0.35), hex(tone[2]):Lerp(Color3.new(), 0.3) }
-		c.off = { hex(tone[2]):Lerp(hex("2A2E44"), 0.72), hex("2A2E44") }
+		c.off = { hex(tone[2]):Lerp(hex("3A4060"), 0.45), hex(tone[2]):Lerp(hex("2A2E44"), 0.72) }
 		c.view = { x = 16, y = 5, w = w - 32, h = 74, z = 4 }
 		c.name = line(win, c, "???", 14, w / 2, h - 18, { stroke = 2.4 })
 		c.level = line(win, c, "", 17, w - 9, 17, { align = "right", w = 60 })
@@ -526,7 +527,7 @@ function Windows.travel(world: number)
 end
 
 ---------------------------------------------------------------- quests and awards
-W.quests = { title = "QUESTS", w = 1000, h = 604, pal = GOLD }
+W.quests = { title = "QUESTS", w = 1000, h = 596, pal = GOLD }
 function W.quests.build(win: any)
 	local L = win.L
 	win.pages = { quests = L:frame(win.root, { name = "Quests", x = 0, y = 0, w = 1, h = 1, clear = true, z = 7 }), awards = L:frame(win.root, { name = "Awards", x = 0, y = 0, w = 1, h = 1, clear = true, z = 7 }) }
@@ -575,35 +576,39 @@ function W.quests.refresh(win: any, s: any)
 		page:show(name == win.page)
 		win.tabs[name]:paint(if name == win.page then BLUE else GREY)
 	end
-	local q = Data.STEPS[s.step]
+	local first = Data.STEPS[s.step]
 	for i, c in win.rows do
 		local r = s.quests[i]
-		if q then
-			c.root:show(i == 1)
-			if i == 1 then
-				c.id = nil
-				fill(c, "FIRST STEPS " .. s.step .. "/" .. #Data.STEPS .. ":  " .. q.text, Rules.stepProgress(s), q.n, q.coins, win.w - 200)
+		local q = Data.STEPS[s.step + i - 1]
+		c.id = nil
+		if first then
+			-- the step you are at, and the ones after it
+			c.root:show(q ~= nil)
+			if q then
+				fill(c, "STEP " .. (s.step + i - 1) .. ":  " .. q.text, if i == 1 then Rules.stepProgress(s) else 0, q.n, q.coins, win.w - 200)
 				c.done = false
+				tint(c, if i == 1 then CARD else LOCKED)
 			end
 		else
 			c.root:show(r ~= nil)
+			tint(c, CARD)
 			if r then
 				c.id = r.id
 				fill(c, string.format(Data.quest[r.id].text, Rules.short(r.goal)), Rules.questProgress(s, r), r.goal, r.coins, win.w - 200)
 			end
 		end
 	end
-	win.hint:setText(if q then "Quests start after your first steps" else "Every third quest also gives a rainbow carrot - " .. s.done .. " done")
+	win.hint:setText(if first then "Steps pay by themselves. Quests start after the last one." else "Every third quest also gives a rainbow carrot - " .. s.done .. " done")
 	for i, c in win.feats do
 		local f = Data.FEATS[i]
 		local tier = s.feats[f.id] + 1
 		local goal = f.tiers[tier]
 		c.id = f.id
 		if goal then
-			fill(c, f.name .. " " .. tier .. ":  " .. string.format(f.text, Rules.short(goal)), Rules.statOf(s, f.stat), goal, Rules.featCoins(s, tier), win.w / 2 - 40)
+			fill(c, f.name .. " " .. tier .. ":  " .. string.format(f.text, Rules.short(goal)), Rules.statOf(s, f.stat), goal, Rules.featCoins(s, tier), 290)
 		else
 			local top = f.tiers[#f.tiers]
-			fill(c, f.name .. ":  " .. string.format(f.text, Rules.short(top)), top, top, 0, win.w / 2 - 40)
+			fill(c, f.name .. ":  " .. string.format(f.text, Rules.short(top)), top, top, 0, 290)
 			c.done = false
 			c.claim:label("DONE")
 			c.claim:paint(GOLD)
@@ -684,7 +689,7 @@ function Windows.step()
 	-- a shop closes when you walk away from it, any window when the food flies
 	local c = Players.LocalPlayer.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
-	if Bus.mode ~= "walk" or not root or win.spot and (Layout.spot[win.spot].at - root.Position).Magnitude > 40 then
+	if Bus.mode ~= "walk" or not root or win.spot and (Layout.spot[win.spot].at - root.Position).Magnitude > 26 then
 		Windows.close()
 	end
 end

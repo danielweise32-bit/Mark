@@ -61,7 +61,7 @@ local function solid(cf: CFrame, size: Vector3, material: any?): boolean
 	return cf.Y - h < g + 4 and cf.Y + h > g + 0.9
 end
 
--- mode "look": nothing is solid · "bare": the same, and no small studs are laid on it ·
+-- mode "look": nothing is solid · "bare": the same, but it already has studs of its own ·
 -- "props": what stands on the ground is solid · "hard": everything of some size is, for
 -- buildings and climbs
 function Chunks:into(mode: string): any
@@ -71,8 +71,11 @@ function Chunks:into(mode: string): any
 		if mode == "hard" and math.min(size.X, size.Y, size.Z) >= 0.3 and math.max(size.X, size.Y, size.Z) >= 1 or mode == "props" and solid(cf, size, material) then
 			p.CanCollide = true
 			p.CanQuery = true
-		elseif mode ~= "bare" and material ~= NEON and size.X + size.Y + size.Z - math.min(size.X, size.Y, size.Z) - math.max(size.X, size.Y, size.Z) >= 1.9 then
+		elseif material ~= NEON and size.X + size.Y + size.Z - math.min(size.X, size.Y, size.Z) - math.max(size.X, size.Y, size.Z) >= 1.9 then
 			p.CanQuery = true -- the studs under the player's feet look for these
+			if mode == "bare" then
+				p:SetAttribute("Bare", true)
+			end
 		end
 		local c = stretch(chunks, math.floor(-cf.Z / Chunks.SIZE))
 		p.Parent = if math.max(size.X, size.Y, size.Z) >= Chunks.BIG then c.far else c.near

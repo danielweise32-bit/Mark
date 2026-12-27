@@ -871,12 +871,19 @@ local function invokeAs(who, remote, ...)
 	return table.unpack(back, 1, back.n)
 end
 R.invokeAs = invokeAs
+-- what the server gets when somebody fires a RemoteEvent
+function R.tellAs(who, remote, ...)
+	local args = wireAll(...)
+	fire(remote.OnServerEvent, who, table.unpack(args, 1, args.n))
+end
 METHODS.RemoteFunction = { InvokeServer = function(self, ...) return invokeAs(R.player, self, ...) end }
 METHODS.RemoteEvent = {
 	FireClient = function(self, who, ...)
 		assert(typeOf(who) == "Instance" and who._c == "Player", "FireClient: player argument must be a Player object")
 		local args = wireAll(...)
-		rawset(who, "_heard", args)
+		local all = rawget(who, "_heard") or {}
+		all[self.Name] = args
+		rawset(who, "_heard", all)
 		if who ~= R.player then return end
 		task.delay(LATENCY, function() fire(self.OnClientEvent, table.unpack(args, 1, args.n)) end)
 	end,
@@ -1044,6 +1051,7 @@ local players = game:GetService("Players")
 local function newPlayer(name, userId)
 	local p = create("Player")
 	p._p.Name, p._p.DisplayName, p._p.UserId = name, name, userId
+	p._p.CameraMinZoomDistance, p._p.CameraMaxZoomDistance = 0.5, 128
 	create("PlayerGui").Parent = p
 	create("PlayerScripts").Parent = p
 	return p
@@ -1245,6 +1253,7 @@ local function spawnCharacter(p)
 		limbs[i] = { part = limbs[i], joint = j }
 	end
 	local h = create("Humanoid")
+	h._p.CameraOffset = v3(0, 0, 0)
 	h._p.RigType = Enum.HumanoidRigType[R.rig]
 	h._p.UseJumpPower = false -- as a new place has it
 	h._p.RootPart = root
@@ -1392,7 +1401,9 @@ local function follow()
 	lastType = Enum.CameraType.Custom
 	local w = walkers[player]
 	if w then
-		local from = w.root.CFrame.Position + v3(0, 1.5, 0)
+		move.zoom = math.clamp(move.zoom, player.CameraMinZoomDistance, player.CameraMaxZoomDistance)
+		local from = w.root.CFrame * w.h.CameraOffset + v3(0, 1.5, 0)
+		camera.Focus = CFrame.new(from)
 		local look = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-move.pitch, 0, 0)
 		local back = look:VectorToWorldSpace(v3(0, 0, move.zoom))
 		local t = cast(from, back, function(o) return o.CanCollide and o.Transparency < 0.25 and not o:IsDescendantOf(w.model) end)
@@ -1424,6 +1435,7 @@ function api.move(x, z) move.x, move.z, move.stick = x, z, x ~= 0 or z ~= 0 end
 function api.jump(v) move.jump = v end
 function api.rig(name) R.rig = name end
 function api.wish(name, x, z) walkers[players:FindFirstChild(name)].wish = v3(x, 0, z) end
+function R.place(who, p) walkers[who].root.CFrame = CFrame.new(p) end
 function api.respawn() spawnCharacter(player) end
 function api.put(x, y, z, yaw) walkers[player].root.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw or 0, 0) end
 function api.look(yaw, pitch, zoom) move.yaw, move.pitch, move.zoom = yaw or move.yaw, math.clamp(pitch or move.pitch, -0.2, 1.3), zoom or move.zoom end
@@ -1442,22 +1454,21 @@ function api.leave(name)
 	if p._p.Character then p._p.Character:Destroy() end
 	p.Parent = nil
 end
--- Writes a save as if the player had been here before: "cash=1e6;pens=5;have=fox:gold,bee:normal"
-function api.putSave(spec)
-	local d = { counts = {}, found = {}, last = R.os.time() }
+-- Writes a save as if the player had been here before:
+-- "coins=1e6;worlds=3;foods.apple=5;animals.fox=2;team=fox,lion"
+function api.putSave(spec, user)
+	local d = { last = R.os.time() }
 	for _, part in string.split(spec, ";") do
 		local k, v = table.unpack(string.split(part, "="))
-		if k == "have" then
-			for _, key in string.split(v, ",") do
-				d.counts[key] = (d.counts[key] or 0) + 1
-				d.found[string.split(key, ":")[1]] = true
-			end
-		else
-			d[k] = tonumber(v)
+		local at, path = d, string.split(k, ".")
+		for i = 1, #path - 1 do
+			at[path[i]] = at[path[i]] or {}
+			at = at[path[i]]
 		end
+		at[path[#path]] = tonumber(v) or (if #string.split(v, ",") > 1 or k == "team" or k == "show" then string.split(v, ",") else v)
 	end
-	stores.ThrowSequence_v1 = stores.ThrowSequence_v1 or {}
-	stores.ThrowSequence_v1["p" .. player.UserId] = { data = d }
+	stores.ThrowSimulator_v1 = stores.ThrowSimulator_v1 or {}
+	stores.ThrowSimulator_v1["p" .. (user or player.UserId)] = { data = d }
 end
 function api.down(v) R.serverDown = v end
 function api.where() local w = walkers[player] local p = w.root.CFrame.Position return string.format("%.1f %.1f %.1f %s", p.X, p.Z, p.Y - 3, if w.ground then "ground" else "air") end

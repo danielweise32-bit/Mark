@@ -1,162 +1,202 @@
-// Plays whole throws without a browser and checks what a player would notice going wrong.
+// Plays the game without a browser, only through keys, clicks, touches and walking, and checks
+// what a player would notice going wrong. Every scenario has a game of its own.
 //   node tools/check.mjs            runs every scenario side by side
-//   node tools/check.mjs <name>     runs one: fixed | play | early | preview | touch | slow | plaza | silence
-import { fork } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { boot, errors } from './run.mjs';
-const FPS = 30, CLICK = 30;
-const one = (v) => (Array.isArray(v) ? v[0] : v);
+//   node tools/check.mjs <name>     runs one of them
+import os from 'node:os'; import { fork } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { Player } from './player.mjs';
 let bad = 0;
-const ok = (c, what, got = '') => { if (!c) bad++; console.log((c ? '  ok   ' : '  FAIL ') + what + (c || got === '' ? '' : ' -> ' + got)); };
+const ok = (c, what, got = '') => { if (!c) bad++; console.log((c ? '  ok   ' : '  FAIL ') + what + (c || got === '' ? '' : ' -> ' + (typeof got === 'string' ? got : JSON.stringify(got)))); };
+const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+const RICH = 'coins=1e9;strength=1e6;best=4700;worlds=12;step=7;lucky=5;stats.platform=1;stats.throws=9';
+const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const T = {};
 
-async function game(attrs, save) {
-  const api = await boot(attrs); if (save) await api.putSave(save);
-  const g = {
-    api, dt: 1 / 60,
-    state: async () => one(await api.read('ThrowState')),
-    texts: async () => one(await api.texts()).split('\n').filter(Boolean),
-    label: async (n) => (await g.texts()).find((x) => x.startsWith(n + '='))?.slice(n.length + 1),
-    camera: async () => one(await api.camera()),
-    count: async () => +one(await api.stats()).match(/live=(\d+)/)[1],
-    connections: async () => +one(await api.stats()).match(/connections=(\d+)/)[1],
-    async step() { await api.advance(g.dt); await api.flush(); },
-    async wait(sec) { for (let t = 0; t < sec; t += g.dt) await g.step(); },
-    async until(want, limit = 60) { for (let t = 0; t < limit; t += g.dt) { if ((await g.state()) === want) return t; await g.step(); } return -1; },
-    async sees(re, limit = 40) { for (let t = 0; t < limit; t += g.dt) { const x = (await g.texts()).find((x) => re.test(x)); if (x) return x.split('=')[1]; await g.step(); } return null; },
-    // plays from the click to `frame`, counted as in the recording
-    async to(frame, each) { while (g.at < frame) { await g.step(); g.at += g.dt * FPS; if (each) await each(g.at); } },
-    async start(kind = 'Keyboard', key = 'Space') { await api.input(kind, key, 400, 300); g.at = CLICK; },
-    async fixed() { await api.input('Keyboard', 'P', 0, 0); const t = await g.until('throw', 10); g.at = CLICK; return t; },
-    async click(name, kind = 'MouseButton1') { const at = one(await api.find(name)); if (!at) return false; await api.input(kind, '', ...at.split(' ').map(Number)); await g.wait(0.25); return true; },
-    async perfect(kind = 'Keyboard') { for (let i = 0; i < 400 && !(await g.texts()).some((x) => /=\+(18|19|20)$/.test(x)); i++) await g.step(); await api.input(kind, kind === 'Keyboard' ? 'Space' : '', 400, 300); await g.step(); return (await g.state()) === 'throw'; },
-    // the trench goes up over several frames; a throw waits for it
-    async ready() { for (let i = 0, last = -1; i < 4000; i++) { await g.step(); if (i % 30 === 0) { const n = await g.count(); if (n === last) return; last = n; } } },
-  };
-  return g;
-}
-const has = (list, t) => list.some((x) => x.endsWith('=' + t));
-const once = (list) => { const names = list.filter((x) => /^(Odds|Multiplier|Heading|Name|Area)/.test(x)); return names.length <= 8; };
+// the first ten minutes of a new player, nothing given
+T.newcomer = async () => {
+  const p = await Player.start(); let s = await p.look();
+  ok(s.at[2] > 40 && s.mode === 'walk' && s.camera === 'Custom', 'starts on foot in the lobby with a free camera', s.at);
+  ok(s.save.coins === 0 && s.save.step === 1, 'starts with nothing');
+  ok(await p.go(-2, 24) && await p.go(-2, 5), 'walks to the platform'); s = await p.until((s) => s.aiming, 3, 'the meter');
+  ok(!!s, 'the meter appears on the platform'); await p.wait(1.2); s = await p.look(); ok(s.save.step === 2 && s.save.coins === 20, 'step 1 pays 20 coins', [s.save.step, s.save.coins]);
+  const t = await p.throw(19.4); ok(t && t.far > 60, 'the first throw flies', t?.far); s = await p.look();
+  ok(s.save.step === 3 && s.save.best > 60 && s.save.coins > 60, 'it pays coins and sets a record', [s.save.best, s.save.coins]);
+  // lifting on the mat
+  const mat = await p.place('station', 1); ok(await p.go(-2, 40) && await p.go(mat[0] + 1, mat[2], { near: 3 }), 'walks to the gym');
+  await p.key('One'); s = await p.look(); ok(s.hold === 'weight', 'key 1 takes the weight in hand', s.hold);
+  const a = s.save.strength; for (let i = 0; i < 6; i++) { await p.tap(); await p.wait(0.55); } await p.wait(0.3); s = await p.look();
+  ok(s.save.strength > a + 5, 'six clicks lift six times', [a, s.save.strength]);
+  await p.api.press('MouseButton1', '', 800, 300, 'hold'); await p.wait(9); await p.api.release('MouseButton1', '', 800, 300, 'hold'); await p.wait(0.3); s = await p.look();
+  ok(s.save.stats.reps >= 20 && s.save.step === 4, 'holding the button keeps on lifting', [s.save.stats.reps, s.save.step]);
+  const b = s.save.strength; await p.wait(2); ok((await p.look()).save.strength === b, 'and letting go stops it');
+  // an upgrade from the workshop
+  const w = await p.place('spot', 'workshop'); await p.go(-2, 90); await p.go(w[0] - 4, w[2]); await p.until((s) => s.spot === 'workshop', 2, 'the workshop button');
+  await p.key('E'); await p.wait(0.4); s = await p.look(); ok(s.window === 'workshop', 'E opens the workshop', s.window);
+  const c = s.save.coins; ok(await p.click('Upgrade_grip'), 'the upgrade button can be pressed'); await p.wait(0.5); s = await p.look();
+  ok(s.save.ups.grip === 1 && s.save.coins === c - 60 + 80, 'the upgrade costs 60 and step 4 pays 80', [s.save.ups.grip, c, s.save.coins]);
+  await p.click('Close_workshop'); await p.wait(0.3); ok((await p.look()).window === false, 'the window closes');
+  // apples in the Forest: off the platform by the steps
+  await p.go(-2, 30); await p.go(-32, 5); await p.go(-32, -34); let got = 0;
+  const all = []; for (let k = 1; k <= 14; k++) all.push(await p.place('plant', 1, k)); s = await p.look(); const low = all.filter((q) => q[1] < s.at[1] + 2);
+  low.sort((x, y) => y[2] - x[2]); for (const q of low) { s = await p.look(); if (s.save.step > 5) break; await p.go(q[0], q[2], { near: 3 }); }
+  await p.wait(0.6); s = await p.look(); got = s.save.stats.forage; ok(got >= 5 && s.save.foods.apple >= 5, 'five apples are picked by walking over them', [got, s.save.foods]);
+  ok(s.save.step === 6 && s.save.animals.snail === 1 && s.save.team[0] === 'snail', 'the snail joins the team', s.save.team);
+  ok(s.food === 'apple' || s.hold === 'food', 'food is in the hand', [s.food, s.hold]);
+  // back up the ramp to the platform and throw one
+  await p.go(-2, s.at[2]); await p.go(-2, -40); await p.go(-32, -34); await p.go(-32, 5); await p.go(-2, 5); await p.wait(0.4); s = await p.look(); ok(s.aiming && s.hold === 'food', 'back on the platform the food is taken in hand', s.hold);
+  let far = 0; for (let i = 0; i < 8 && s.save.step === 6; i++) { const r = await p.throw(19.4, { steer: null }); far = Math.max(far, r?.far ?? 0); s = await p.look(); await p.key('Two'); }
+  console.log(`       after ${(p.t / 60).toFixed(1)} minutes: best ${s.save.best.toFixed(0)} m, strength ${s.save.strength.toFixed(0)}, ${s.save.coins} coins, step ${s.save.step}`);
+  return p;
+};
 
-const scenarios = {
-  // the run from the recording, twice, with someone hammering the button all the way through
-  async fixed() {
-    const g = await game(); await g.ready(); g.dt = 1 / 30;
-    const first = await g.texts(), n0 = await g.count(), c0 = await g.connections();
-    ok(has(first, 'TAP TO THROW!') && has(first, '100x LUCK') && has(first, 'DETAILS'), 'aiming screen shows its labels', first.join(' | '));
-    let peaks = [];
-    for (let round = 1; round <= 2; round++) {
-      console.log(' run ' + round); ok((await g.fixed()) >= 0, 'P starts it');
-      let next = 40; const mash = async (f) => { if (f > next && f < 740) { next += 12; await g.api.input('Keyboard', 'Space', 0, 0); await g.api.input('MouseButton1', '', 300, 300); } };
-      await g.to(70, mash); let t = await g.texts(); ok(has(t, 'PERFECT!') && has(t, '+20 POWER') && !has(t, 'SHOP'), 'PERFECT! after the lock, no menu', t.join(' | '));
-      await g.to(219.5, mash); t = await g.texts(); ok(has(t, '50.34X') && has(t, 'Nuclear Wasteland'), '50.34X in Nuclear Wasteland', t.join(' | '));
-      await g.to(300, mash); t = await g.texts(); ok(has(t, '57.98X') && has(t, 'Eclipse Kingdom'), '57.98X at the landing', t.join(' | '));
-      await g.to(400, mash); t = await g.texts(); ok(!has(t, 'Eclipse Kingdom') && t.some((x) => /1 in 3$/.test(x)), 'counter over the kingdom', t.join(' | '));
-      await g.to(505, mash); t = await g.texts(); ok(has(t, '1 in 255') && has(t, 'INSANE LUCK!'), '1 in 255 at the container', t.join(' | '));
-      await g.to(710, mash); t = await g.texts();
-      ok(['IMPOSSIBLE!!!', '1 in 7,750,496', 'RUBY', 'CROWNBREAKER AUROCHS', 'INFINITE', '$15.5Ocd/s', '(x2)'].every((x) => has(t, x)), 'full result', t.join(' | '));
-      ok(once(t), 'nothing on screen twice', t.join(' | ')); peaks.push(await g.count());
-      const left = await g.until('aim', 5); ok(left >= 0, 'returns to the aiming screen');
-      ok(Math.abs(g.at / FPS + left - 754 / FPS) < 0.15, 'and does so on time', (g.at / FPS + left).toFixed(2));
-      await g.step(); t = await g.texts(); ok(has(t, 'TAP TO THROW!') && !has(t, 'RUBY') && !t.some((x) => /1 in /.test(x)), 'aiming screen is clean again', t.join(' | '));
-      const n = await g.count(); ok(n === n0, 'no instances left behind', n + ' against ' + n0);
-      ok((await g.connections()) === c0, 'no connections left behind');
-    }
-    ok(peaks[0] === peaks[1], 'second reveal builds nothing extra', peaks.join(' against '));
-  },
-  // a new player's first minutes
-  async play() {
-    const g = await game(); await g.ready(); g.dt = 1 / 30; const n0 = await g.count(), c0 = await g.connections();
-    ok((await g.label('Cash')) === '$0', 'starts with nothing', await g.label('Cash'));
-    ok(await g.perfect(), 'the first throw starts'); await g.wait(1.5); ok(has(await g.texts(), 'PERFECT!'), 'it is a PERFECT!'); ok(!has(await g.texts(), 'SHOP'), 'the menu steps aside');
-    const got = await g.sees(/^Income=.*\/s$|\$.*\/s$/), t = await g.texts(); ok(got, 'a creature with its income appears', t.join(' | ')); ok(once(t), 'nothing on screen twice', t.join(' | '));
-    ok(/\d/.test(t.find((x) => /1 in /.test(x)) ?? ''), 'and its odds'); ok(!has(t, 'DETAILS') && !has(t, 'TAP TO THROW!'), 'the aiming labels are gone', t.join(' | '));
-    await g.wait(0.7); await g.api.input('MouseButton1', '', 300, 300); ok((await g.until('aim', 1)) >= 0, 'a tap cuts the result short'); await g.wait(0.3);
-    const rate = await g.label('Rate'); ok(rate === '+' + got.replace(/ .*/, ''), 'the creature earns what the reveal said', rate + ' against ' + got);
-    ok((await g.texts()).some((x) => /^Toast=New creature: /.test(x)), 'it is announced as new');
-    const a = await g.label('Cash'); await g.wait(2); ok(a !== (await g.label('Cash')), 'cash counts up');
-    ok((await g.count()) - n0 <= 60 && (await g.connections()) === c0, 'nothing is left behind', (await g.count()) - n0);
-    for (let i = 0; i < 40; i++) await g.wait(0.5); // earn a little
-    ok(await g.click('Open_shop'), 'the shop opens'); ok(has(await g.texts(), 'STRONG ARM') && has(await g.texts(), 'Level 0'), 'with its cards');
-    const s0 = await g.state(); await g.api.input('MouseButton1', '', 640, 360); await g.step(); ok((await g.state()) === s0, 'a click on the window does not throw');
-    await g.api.input('Keyboard', 'Space', 0, 0); await g.step(); ok((await g.state()) === 'aim', 'nor does Space while it is open');
-    ok(await g.click('Buy_arm') && has(await g.texts(), 'Level 1'), 'buying Strong Arm works', (await g.texts()).filter((x) => /Card|Toast|Cash/.test(x)).join(' | '));
-    ok(await g.click('Close_shop') && !has(await g.texts(), 'STRONG ARM'), 'the shop closes');
-    ok(await g.click('DetailsHit') && (await g.texts()).some((x) => /^CellOdds=1 in 7\.75M/.test(x)), 'DETAILS lists the odds'); await g.click('Close_creatures');
-    ok(await g.click('PlaqueHit') && has(await g.texts(), 'LUCKY CARROT'), 'the plaque leads to the shop when there are no carrots'); await g.click('Close_shop');
-    ok(await g.click('Open_rebirth') && (await g.texts()).some((x) => /Income x1 .*x2/.test(x)), 'rebirth window'); await g.click('DoRebirth'); ok(await g.sees(/=Not enough cash/, 12), 'too expensive says so'); await g.click('Close_rebirth');
-    ok(await g.perfect(), 'second throw'); ok(await g.sees(/\$.*\/s$/), 'second creature'); ok((await g.until('aim', 8)) >= 0, 'and back by itself'); await g.wait(0.3);
-    ok((await g.label('Strength')) === '150', 'strength grew by 20 and then 30', (await g.texts()).join(' | '));
-  },
-  // a click while the far areas are still going up must not be lost
-  async early() {
-    const g = await game(); g.dt = 1 / 30; await g.wait(0.5); await g.start(); await g.step(); ok((await g.state()) === 'aim', 'still building');
-    const t0 = Date.now(), waited = await g.until('throw', 20); ok(waited >= 0, 'the throw follows by itself'); console.log('  waited ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
-    ok(await g.sees(/\$.*\/s$/), 'and plays to the end');
-  },
-  // the fixed run must repeat exactly
-  async preview() {
-    const g = await game({ ThrowPreview: true }); g.dt = 1 / 30; const runs = [];
-    for (let k = 0; k < 2; k++) {
-      ok((await g.until('throw')) >= 0, 'run ' + (k + 1) + ' starts by itself'); g.at = CLICK; const seen = [];
-      for (const f of [45, 90, 109, 160, 220, 270, 330, 450, 520, 560, 640, 700]) { await g.to(f); seen.push((await g.camera()) + ' ' + (await g.texts()).filter((x) => /^(Multiplier|Area|Odds)/.test(x)).join('|')); }
-      runs.push(seen); await g.until('aim', 5);
-    }
-    const d = runs[0].findIndex((x, i) => x !== runs[1][i]); ok(d < 0, 'both runs identical at 12 frames', d < 0 ? '' : runs[0][d] + ' / ' + runs[1][d]);
-  },
-  // a phone that is turned round in the middle of the flight; buttons still where they are drawn
-  async touch() {
-    const g = await game({}, 'strength=11433;carrots=3;throws=9;cash=1e6;have=fox:gold'); await g.api.resize(844, 390); await g.ready(); g.dt = 1 / 30;
-    ok(await g.click('PlaqueHit', 'Touch') && (await g.texts()).some((x) => /Carrot saved/.test(x)), 'tapping the plaque keeps the carrot'); await g.click('PlaqueHit', 'Touch');
-    ok(await g.click('Open_shop', 'Touch') && await g.click('Buy_luck', 'Touch') && has(await g.texts(), 'Level 1'), 'buying by touch'); await g.click('Close_shop', 'Touch');
-    await g.perfect('Touch'); await g.wait(4); await g.api.resize(390, 844); ok(await g.sees(/\$.*\/s$/), 'the creature appears after turning'); await g.api.resize(1920, 1080); ok((await g.until('aim', 9)) >= 0, 'returns to the aiming screen');
-    await g.wait(0.2); ok(await g.click('Open_creatures') && has(await g.texts(), 'EMBERTAIL FOX'), 'windows work at the new size');
-  },
-  // ten frames a second: every cue still has to fire
-  async slow() {
-    const g = await game(); await g.ready(); const n0 = await g.count(); g.dt = 0.1; await g.fixed(); const heads = new Set(), zones = new Set();
-    await g.to(750, async () => { for (const x of await g.texts()) { if (/^Heading/.test(x)) heads.add(x.split('=')[1]); if (/^Area/.test(x)) zones.add(x.split('=')[1]); } });
-    ok(heads.size === 6, 'all six headings appear', [...heads].join(', ')); ok(zones.size >= 17, 'areas pass by', zones.size + '');
-    ok((await g.until('aim', 5)) >= 0, 'returns to the aiming screen'); await g.step(); ok((await g.count()) === n0, 'no instances left behind');
-    ok(await g.perfect(), 'a real throw at that speed'); ok(await g.sees(/\$.*\/s$/), 'ends with a creature'); ok((await g.until('aim', 9)) >= 0, 'and returns');
-  },
-  // on foot
-  async plaza() {
-    const g = await game({}, 'cash=9e8;throws=20;pens=5;have=fox:gold,owl:normal,snail:ruby,dragon:rainbow'); await g.ready(); g.dt = 1 / 30;
-    ok(one(await g.api.setting('touch')) === 'false' && one(await g.api.setting('speed')) === '0', 'no walking controls while aiming');
-    ok(await g.click('Open_place'), 'to the plaza'); ok(one(await g.api.setting('camera')) === 'Custom' && one(await g.api.setting('speed')) === '24' && one(await g.api.setting('touch')) === 'true', 'the player can walk and look around');
-    let t = await g.texts(); ok(!has(t, 'TAP TO THROW!') && has(t, 'THROW'), 'the aiming screen is gone', t.join(' | ')); const n0 = await g.count();
-    await g.api.input('Keyboard', 'Space', 0, 0); await g.step(); ok((await g.state()) === 'aim', 'Space jumps here instead of throwing');
-    await g.api.move(-0.55, 1); await g.wait(1.45); await g.api.move(0, 0); await g.wait(0.3); ok(has(await g.texts(), 'STRONG ARM'), 'stepping on the shop pad opens the shop', one(await g.api.where()));
-    await g.api.move(0.2, -1); await g.wait(0.7); ok(!has(await g.texts(), 'STRONG ARM'), 'stepping off closes it', one(await g.api.where()));
-    await g.api.move(0, 1); await g.wait(9); await g.api.move(0, 0); const z = +one(await g.api.where()).split(' ')[1]; ok(z < 88 && z > 80, 'the wall stops them', z);
-    await g.api.join('Friend', 2002); await g.wait(1.5); ok(one(await g.api.attr('Friend', 'Plot')) === '2', 'a friend gets plot 2'); const n1 = await g.count();
-    await g.api.leave('Friend'); await g.wait(0.6); ok(n1 > n0 && (await g.count()) === n0, 'and leaves nothing behind', n0 + ' ' + n1 + ' ' + (await g.count()));
-    await g.click('Open_rebirth'); ok(await g.click('DoRebirth'), 'rebirth button'); await g.wait(0.4); ok((await g.texts()).some((x) => /Rebirth 1!/.test(x)), 'rebirth goes through', (await g.texts()).join(' | '));
-    for (let i = 0; i < 3; i++) { ok(await g.click('Open_place'), 'back to throwing'); ok(one(await g.api.setting('camera')) === 'Scriptable' && has(await g.texts(), 'TAP TO THROW!'), 'aiming screen is back'); await g.click('Open_place'); }
-    await g.wait(0.4); ok((await g.count()) === n0, 'going back and forth adds nothing', (await g.count()) + ' against ' + n0);
-    // down the path to the gate, a little to one side
-    const go = async (x, z) => { for (let i = 0; i < 600; i++) { const [a, b] = one(await g.api.where()).split(' ').map(Number), dx = x - 4000 - a, dz = z - b; if (Math.hypot(dx, dz) < 1) break; await g.api.move(dx, dz); await g.step(); } await g.api.move(0, 0); };
-    await go(10, 55); await go(10, -50); ok(!has(await g.texts(), 'TAP TO THROW!'), 'still on the plaza'); await go(10, -73); await g.wait(0.3); ok(has(await g.texts(), 'TAP TO THROW!'), 'walking into the gate starts aiming', one(await g.api.where()));
-    ok(await g.click('Open_place'), 'out again'); await g.wait(0.6); ok(one(await g.api.setting('camera')) === 'Custom', 'and it does not throw them straight back in');
-  },
-  // the server stops answering in the middle of a throw
-  async silence() {
-    const g = await game({}, 'throws=3;have=bunny:normal'); await g.ready(); g.dt = 1 / 30; await g.api.down(true);
-    ok(await g.perfect(), 'throws'); ok((await g.until('aim', 30)) >= 0, 'comes back to the aiming screen'); await g.wait(0.5); const t = await g.texts();
-    ok(t.some((x) => /No answer from the server/.test(x)) && has(t, 'TAP TO THROW!'), 'and says why', t.join(' | '));
-    await g.api.down(false); await g.wait(3); ok(await g.perfect() && await g.sees(/\$.*\/s$/), 'the next throw works again');
-  },
+// moving about
+T.walking = async () => {
+  const p = await Player.start(); let s = await p.look(); const a = s.at;
+  for (const [k, dx, dz] of [['W', 0, -1], ['S', 0, 1], ['A', -1, 0], ['D', 1, 0]]) { const from = (await p.look()).at; await p.api.look(0); await p.api.press('Keyboard', k, 0, 0); await p.wait(0.5); await p.api.release('Keyboard', k, 0, 0); await p.wait(0.2); const to = (await p.look()).at; ok((to[0] - from[0]) * dx + (to[2] - from[2]) * dz > 6, k + ' walks', [to[0] - from[0], to[2] - from[2]]); }
+  const y = (await p.look()).at[1]; await p.api.press('Keyboard', 'Space', 0, 0); let top = 0; for (let i = 0; i < 25; i++) { await p.frame(); top = Math.max(top, (await p.look()).at[1] - y); if (i === 3) await p.api.release('Keyboard', 'Space', 0, 0); } ok(top > 5 && top < 9, 'Space jumps', top);
+  // the platform does not hold anybody
+  await p.go(-2, 24); await p.go(-2, 4); await p.wait(0.5); s = await p.look(); ok(s.aiming && s.speed > 15, 'aiming, and free to walk', s.speed);
+  await p.go(-2, 24); s = await p.look(); ok(!s.aiming && s.mode === 'walk', 'walking off the platform puts the meter away');
+  await p.go(-2, 5); await p.wait(0.3); await p.api.press('Keyboard', 'Space', 0, 0); await p.wait(0.2); await p.api.release('Keyboard', 'Space', 0, 0); await p.wait(0.8); ok((await p.look()).mode === 'walk', 'Space jumps on the platform too and does not throw');
+  // edges of the lobby hold
+  for (const [x, z] of [[-300, 100], [300, 100], [0, 500]]) { p.problems.length = 0; await p.go(x, z, { limit: 14 }); s = await p.look(); ok(s.at[1] > 0 && s.at[1] < 40 && Math.abs(s.at[0]) < 140 && s.at[2] < 260, 'the lobby ends at a wall', s.at); p.problems.length = 0; await p.go(-2, 100); }
+  // up to a ledge by the valley stairs, and down again
+  await p.go(-32, 5); await p.go(-32, -40); await p.go(-24, -90); await p.go(-24, -140); await p.go(-34, -147); const lane = (await p.look()).at[1]; ok(await p.go(-34, -222), 'climbs the valley stairs'); s = await p.look(); ok(s.at[1] > lane + 12, 'and stands on the ledge', [lane, s.at[1]]);
+  await p.go(0, -250); s = await p.look(); ok(s.at[1] < lane + 1, 'jumps down into the lane', s.at);
+  // the closed gate
+  p.problems.length = 0; await p.go(-2, -430, { limit: 14 }); s = await p.look(); ok(s.at[2] > -402, 'the Savanna gate is shut', s.at); p.problems.length = 0;
+  ok(s.spot === 'gate2', 'its button shows', s.spot); await p.key('E'); await p.wait(0.4); s = await p.look(); ok(s.save.worlds === 1, 'and it does not open for nothing');
+  return p;
+};
+
+// opening a world, travelling
+T.worlds = async () => {
+  const p = await Player.start({ save: 'coins=2500;strength=3000;best=850;worlds=1;step=7' }); let s;
+  await p.go(-32, 5); await p.go(-32, -40); await p.go(-2, -385); s = await p.look(); ok(s.spot === 'gate2', 'stands at the gate', s.spot);
+  await p.key('E'); await p.wait(0.6); s = await p.look(); ok(s.save.worlds === 2 && s.save.coins === 2250, 'E opens the Savanna for 250 coins', [s.save.worlds, s.save.coins]);
+  ok(await p.go(-2, -440), 'walks through the gate'); s = await p.look(); ok(s.at[2] < -430, 'into the Savanna', s.at);
+  await p.click('Open_worlds'); await p.wait(0.4); ok((await p.look()).window === 'worlds', 'the worlds window opens from the menu');
+  await p.click('World_3'); await p.wait(0.6); s = await p.look(); ok(s.save.worlds === 3 && s.save.coins === 250, 'the Desert is opened in the window', [s.save.worlds, s.save.coins]);
+  await p.click('World_3'); await p.wait(1.2); s = await p.look(); ok(s.at[2] < -800 && s.at[2] > -1200, 'and GO brings you there', s.at);
+  await p.wait(1); if (!(await p.look()).window) await p.click('Open_worlds'); await p.wait(0.3); await p.click('World_4'); await p.wait(0.6); s = await p.look(); ok(s.save.worlds === 3, 'the Jungle stays shut: 850 m is not 1,200 m');
+  await p.click('World_0'); await p.wait(1.2); s = await p.look(); ok(s.at[2] > 20, 'LOBBY brings you home', s.at);
+  return p;
+};
+
+// every shop, every button in it
+T.shops = async () => {
+  const p = await Player.start({ save: RICH + ';foods.apple=4;strength=5000' }); let s;
+  const at = async (id) => { const q = await p.place('spot', id); await p.api.put(q[0] + (q[0] < 0 ? 4 : -4), 3.2, q[2], 0); await p.until((s) => s.spot === id, 2, id); await p.key('E'); await p.wait(0.5); };
+  await at('foodshop'); s = await p.look(); ok(s.window === 'foods', 'the food shop opens', s.window);
+  for (const id of ['apple', 'mango', 'cactus']) { const n = s.save.foods[id] ?? 0; await p.click('Pack_' + id); await p.wait(0.4); s = await p.look(); ok(s.save.foods[id] === n + 5, 'five of ' + id, s.save.foods); }
+  await p.click('Pack_banana'); await p.wait(0.4); s = await p.look(); ok((s.save.foods.banana ?? 0) === 1, 'the pack is cut to what fits: 20 pieces', s.save.foods);
+  const e = s.save.coins; await p.click('Pack_stew'); await p.wait(0.4); s = await p.look(); ok(!s.save.foods.stew && s.save.coins === e, 'a full bag buys nothing');
+  const reach = await p.api.test.power(20); for (const id of ['carrot', 'apple', 'stew']) { await p.click('Level_' + id); await p.wait(0.4); } s = await p.look(); ok(s.save.levels.carrot === 1 && s.save.levels.apple === 1 && s.save.levels.stew === 1, 'foods go up a level', s.save.levels);
+  await p.key('Two'); await p.click('Close_foods'); const reach2 = await p.api.test.power(20); ok(+reach2 > +reach, 'a better carrot flies farther', [+reach, +reach2]);
+  await at('workshop'); for (const id of ['grip', 'wings', 'rings', 'charm', 'steady', 'bag', 'magnet', 'shoes', 'team']) { const c = (await p.look()).save.coins; await p.click('Upgrade_' + id); await p.wait(0.4); s = await p.look(); ok(s.save.ups[id] === 1 && s.save.coins < c, 'upgrade ' + id, s.save.ups[id]); }
+  await p.click('Close_workshop'); await p.wait(0.2); s = await p.look(); ok(near(s.speed, 22 * 1.07), 'speed shoes make you run faster', s.speed);
+  await at('trainer'); await p.click('Weight_2'); await p.wait(0.4); await p.click('Weight_3'); await p.wait(0.4); s = await p.look(); ok(s.save.weight === 3, 'two weights bought in order', s.save.weight);
+  await p.click('Weight_3'); await p.wait(0.4); s = await p.look(); ok(s.hold === 'weight', 'LIFT IT takes it in hand', s.hold);
+  if (s.window) await p.click('Close_gym'); await p.go(-10, 100); const a = (await p.look()).save.strength; await p.tap(); await p.wait(0.4); s = await p.look(); ok(near(s.save.strength - a, 8), 'the iron bar gives 8 strength', s.save.strength - a);
+  await p.click('Open_bag'); await p.wait(0.3); await p.click('Hold_mango'); await p.wait(0.4); s = await p.look(); ok(s.food === 'mango' && s.hold === 'food', 'HOLD takes the mango', [s.food, s.hold]);
+  const c = s.save.coins; if (!s.window) { await p.click('Open_bag'); await p.wait(0.3); } await p.click('Sell_apple'); await p.wait(0.4); s = await p.look(); ok(!s.save.foods.apple && s.save.coins >= c + 27, 'SELL sells the apples', [s.save.foods, s.save.coins - c]); await p.click('Close_bag');
+  await at('foodshop'); await p.go(-2, 100); await p.wait(0.3); ok((await p.look()).window === false, 'a shop closes when you walk away');
+  // from anywhere else the server does not sell
+  await p.api.put(0, 3, 160, 0); await p.wait(0.3); const d = (await p.look()).save; await p.api.test.ask('Shop', 'upgrade', 'grip'); await p.wait(0.3); s = await p.look(); ok(s.save.ups.grip === d.ups.grip, 'nothing is sold from far away');
+  return p;
+};
+
+// animals: following, pens, levels
+T.animals = async () => {
+  const p = await Player.start({ save: RICH + ';animals.fox=1;animals.lion=9;animals.snail=1;animals.bunny=1;team=fox,lion;show=fox;foods.mango=12' }); let s = await p.look();
+  const k = await p.place('spot', 'keeper'); await p.go(k[0] - 4, k[2]); await p.until((s) => s.spot === 'keeper', 2, 'the keeper'); await p.key('E'); await p.wait(0.5); ok((await p.look()).window === 'animals', 'the barn opens the collection');
+  await p.click('Animal_bunny'); await p.wait(0.2); await p.click('Follow'); await p.wait(0.4); s = await p.look(); ok(s.save.team.includes('bunny'), 'the bunny follows', s.save.team);
+  await p.click('Animal_snail'); await p.wait(0.2); await p.click('Follow'); await p.wait(0.4); s = await p.look(); ok(!s.save.team.includes('snail'), 'three at most', s.save.team);
+  await p.click('ShowPen'); await p.wait(0.4); s = await p.look(); ok(s.save.show.includes('snail'), 'the snail moves into a pen', s.save.show);
+  await p.click('Animal_fox'); await p.wait(0.2); await p.click('Follow'); await p.wait(0.4); s = await p.look(); ok(!s.save.team.includes('fox'), 'the fox stays home', s.save.team);
+  await p.click('Animal_lion'); await p.wait(0.2); const c = s.save.coins; await p.click('LevelUp'); await p.wait(0.4); s = await p.look(); ok(s.save.animals.lion === 10 && s.save.foods.mango === 2 && s.save.coins < c, 'ten mangos and coins bring the lion to level 10', [s.save.animals.lion, s.save.foods.mango]);
+  await p.click('LevelUp'); await p.wait(0.4); s = await p.look(); ok(s.save.animals.lion === 10, 'without mangos it stays there');
+  await p.click('Close_animals'); await p.wait(0.3); const f = JSON.parse(one(await p.api.test.followers())); ok(f.length === 2, 'two animals walk along', f.length);
+  await p.go(-2, 60); await p.wait(1); s = await p.look(); const g = JSON.parse(one(await p.api.test.followers())); ok(g.every((q) => flat(q, s.at) < 14), 'they come after the player', g.map((q) => flat(q, s.at)));
+  ok(near(s.save.coins, s.save.coins)); const inc = s.save.coins; await p.wait(8); s = await p.look(); ok(s.save.coins > inc, 'animals in pens earn coins', s.save.coins - inc);
+  return p;
+};
+const one = (v) => (Array.isArray(v) ? v[0] : v);
+
+// the challenges, each done the way a player does it
+const trial = (world, run) => async () => {
+  const p = await Player.start({ save: RICH + ([5, 11, 12].includes(world) ? `;strength=${{ 5: 5e6, 11: 1.3e11, 12: 9e11 }[world]}` : '') + (world === 12 ? ';' + ['snail', 'bunny', 'fox', 'piglet', 'lion', 'tortoise', 'camel', 'panda', 'monkey', 'crab', 'octopus', 'penguin', 'bear', 'rhino', 'dragon', 'owl', 'golem', 'bee', 'unicorn'].map((a) => `animals.${a}=1`).join(';') : '') });
+  const id = ['fox', 'lion', 'camel', 'monkey', 'octopus', 'bear', 'dragon', 'golem', 'unicorn', 'raccoon', 'wolf', 'aurochs'][world - 1];
+  const at = await p.place('start', world); await p.api.put(at[0] + (at[0] < 0 ? 3 : -3), at[1] + 3.2, at[2] + 2, 0); await p.wait(0.8); let s = await p.look();
+  ok(s.spot === 'trial' + world, 'the sign offers the challenge', s.spot); await run(p, world, at); await p.wait(1);
+  s = await p.look(); ok(s.save.animals[id] === 1, id + ' is won', [s.trial, s.trialN, s.at]); return p;
+};
+const begin = async (p, w) => { await p.key('E'); await p.wait(0.4); const s = await p.look(); ok(s.trial === w, 'it starts', s.trial); p.from = p.t; };
+const lift = async (p, w) => { await begin(p, w); for (let i = 0; i < 60 && (await p.look()).trial === w; i++) { await p.tap(800, 300, 0.034); await p.wait(0.1); } console.log(`       lifted in ${(p.t - p.from).toFixed(1)} s`); };
+const climb = async (p, w) => {
+  await begin(p, w); const c = JSON.parse(one(await p.api.test.course(w))); let i = 0;
+  for (const q of c) { const on = w === 3 ? await p.go(q[0], q[2], { near: q[3], limit: 12 }) : await p.hop(...q); if (!on) { ok(false, `stone ${i + 1} of ${c.length} can be reached`, [(await p.look()).at, q]); break; } i++; }
+  console.log(`       climbed in ${(p.t - p.from).toFixed(1)} s`);
+};
+const collect = async (p, w) => {
+  await begin(p, w); const q = []; for (let k = 1; k <= 16; k++) { const at = await p.place('thing', w, k); if (at) q.push(at); }
+  while (q.length && (await p.look()).trial === w) { const s = await p.look(); q.sort((a, b) => Math.hypot(...a.map((v, i) => (v - s.at[i]) * (i === 1 ? 4 : 1))) - Math.hypot(...b.map((v, i) => (v - s.at[i]) * (i === 1 ? 4 : 1)))); const n = q.shift(); await reachThing(p, w, n); }
+  console.log(`       gathered in ${(p.t - p.from).toFixed(1)} s` + (p.log ? '\n' + p.log.join('\n') : ''));
+};
+// up or down between lane and ledges by the stairs, again if the player fell off on the way
+const reachThing = async (p, w, n) => {
+  const z = (d) => -(w - 1) * 400 - d, left = n[0] < -2, high = n[1] > 10;
+  for (let go = 0; go < 4 && (await p.look()).trial === w; go++) {
+    const s = await p.look(), up = s.at[1] > 10, here = up && s.at[0] < -2 === left;
+    if (high && !here) { const [x, a, b] = left ? [-34, 146, 219] : [30, 226, 299]; if (up) await p.go(-2, s.at[2], { near: 6, limit: 6 }); if (!(await p.go(x, z(a), { near: 3, limit: 20 })) || !(await p.go(x, z(b), { near: 3, limit: 6 }))) { p.problems.length = 0; continue; } }
+    if (await p.go(n[0], n[2], { near: 3, limit: 14 })) { if (Math.abs((await p.look()).at[1] - n[1]) < 9) return; }
+    p.problems.length = 0;
+  }
+};
+const target = async (p, w, at) => {
+  await p.key('E'); await p.wait(0.3); ok((await p.look()).trial === false, 'the sign explains the shot'); const goal = await p.place('target', w);
+  await p.api.put(-2, 4, 5, 0); await p.wait(0.8); await p.api.look(0); const grade = w === 5 ? 10 : 19.6; let value = grade; while (value < 19.6 && +one(await p.api.test.power(Math.round(value))) < -goal[2] + 30) value++;
+  // dives while the food would come to rest behind the target, as somebody watching it would
+  const r = await p.throw(value, { steer: async (q) => { const dx = goal[0] - q.food_at[0]; return [Math.max(-1, Math.min(1, dx / 6)), +one(await p.api.test.rests(0)) < goal[2] - 3 ? -1 : +one(await p.api.test.rests(0)) > goal[2] + 6 ? 1 : 0]; } });
+  console.log(`       aimed at ${goal[0].toFixed(0)}, ${(-goal[2]).toFixed(0)} m; came down at ${r?.side.toFixed(0)}, ${r?.far.toFixed(0)} m`);
+};
+T.trial1 = trial(1, collect); T.trial2 = trial(2, lift); T.trial3 = trial(3, climb); T.trial4 = trial(4, climb); T.trial5 = trial(5, target); T.trial6 = trial(6, lift);
+T.trial7 = trial(7, climb); T.trial8 = trial(8, collect); T.trial9 = trial(9, climb); T.trial10 = trial(10, collect); T.trial11 = trial(11, target); T.trial12 = trial(12, target);
+
+// what the player does decides where the food comes down
+T.throwing = async () => {
+  const p = await Player.start({ save: 'coins=100;strength=300;best=100;worlds=2;step=7;foods.apple=6;foods.mango=6;stats.platform=1' }); await p.go(-2, 24); await p.go(-2, 5); await p.api.look(0);
+  const w = await p.throw(3), g = await p.throw(12), b = await p.throw(19.6); ok(w.far < g.far && g.far < b.far, 'better timing flies farther', [w.far, g.far, b.far]);
+  const l = await p.throw(19.6, { steer: () => [-1, 0] }), r = await p.throw(19.6, { steer: () => [1, 0] }); ok(l.side < -12 && r.side > 8, 'steering left and right moves the food', [l.side, r.side]);
+  let s = await p.look(); ok(s.save.stats.throws === 5 && s.save.stats.perfects === 3, 'throws and perfect hits are counted', s.save.stats); ok(s.mode === 'walk' && s.camera === 'Custom' && flat(s.at, [-2, 0, 5]) < 8, 'the camera is back behind the player', s.at);
+  await p.key('Three'); s = await p.look(); ok(s.food === 'mango', 'key 3 takes the mango', s.food); const m = await p.throw(19.6); s = await p.look(); ok(m.far > b.far && s.save.foods.mango === 5, 'a mango flies farther than a carrot and is used up', [m.far, b.far, s.save.foods.mango]);
+  // the plaque puts a rainbow carrot in play
+  await p.until((s) => s.aiming, 5, 'the meter'); ok(await p.click('PlaqueHit'), 'the luck plaque can be pressed'); s = await p.look(); ok(s.lucky, 'the rainbow carrot is in play'); await p.throw(19.6); s = await p.look(); ok(s.save.lucky === 0 && (s.save.animals.bunny || s.save.animals.piglet), 'with 100x luck the animal comes', [s.save.lucky, s.save.animals]);
+  // BACK ends a flight early
+  await p.until((s) => s.aiming, 5, 'the meter'); await p.until((s) => s.meter > 18.8, 5, 'the top'); await p.tap(); await p.until((s) => s.mode === 'fly', 3, 'the flight'); await p.wait(0.5); await p.click('Back'); s = await p.until((s) => s.mode === 'walk', 6, 'to be back'); ok(!!s, 'BACK returns to the player');
+  for (const k of ['KeypadEnter', 'E']) { void k; } return p;
+};
+
+// a phone: stick, jump button and taps
+T.touch = async () => {
+  const p = await Player.start({ w: 844, h: 390, touch: true }); let s = await p.look(); ok(s.save !== false, 'starts on a phone');
+  ok(await p.go(-2, 24) && await p.go(-2, 5), 'the stick walks to the platform'); const t = await p.throw(17); ok(t && t.far > 50, 'a tap throws', t?.far); s = await p.look(); ok(s.mode === 'walk', 'and back');
+  const id = 'finger'; await p.go(-10, 40); await p.click('Hold1'); await p.wait(0.3); s = await p.look(); ok(s.hold === 'weight', 'the slot takes the weight', s.hold); const a = s.save.strength; await p.tap(420, 150); await p.wait(0.6); await p.tap(420, 150); await p.wait(0.5); s = await p.look(); ok(s.save.strength > a, 'taps lift', [a, s.save.strength]);
+  for (const w of ['bag', 'animals', 'worlds', 'quests']) { await p.click('Open_' + w); await p.wait(0.4); s = await p.look(); ok(s.window === w, w + ' opens', s.window); await p.click('Close_' + w); await p.wait(0.3); } return p;
+};
+
+// a slow machine, and a long stay
+T.slow = async () => { const p = await Player.start({ dt: 1 / 10 }); await p.go(-2, 24); await p.go(-2, 6); const t = await p.throw(17); ok(t && t.far > 40, 'throws at 10 frames a second', t?.far); return p; };
+T.stay = async () => {
+  const p = await Player.start({ save: 'coins=1e5;strength=400;best=300;worlds=2;step=7;stats.platform=1;animals.fox=1;animals.bunny=1;animals.lion=1;team=fox,bunny,lion;show=fox,bunny' }); await p.go(-2, 24); await p.go(-2, 5); await p.api.look(0); await p.throw(19.5); await p.wait(3);
+  const count = async () => { const q = one(await p.api.stats()); return [+q.match(/live=(\d+)/)[1], +q.match(/connections=(\d+)/)[1]]; }; const a = await count(); for (let i = 0; i < 8; i++) { await p.throw(19.5, { steer: (s, t) => [Math.sin(t * 2), 0] }); } await p.wait(4); const b = await count();
+  ok(b[1] - a[1] <= 4, 'eight more throws leave no connections behind', [a, b]); ok(b[0] - a[0] < 700, 'and no parts', [a, b]); return p;
 };
 
 const pick = process.argv[2];
 if (pick) {
-  const t0 = Date.now(); await scenarios[pick]();
-  ok(errors() === 0, 'no Luau errors', errors() + ''); console.log(' ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s'); process.exit(bad ? 1 : 0);
+  if (!T[pick]) { console.log('scenarios: ' + Object.keys(T).join(' ')); process.exit(2); }
+  const p = await T[pick]().catch((e) => { ok(false, 'runs to the end', String(e.stack ?? e).slice(0, 600)); }); if (p) for (const q of p.problems) ok(false, q); if (p) ok(p.errors === 0, 'no Luau errors', p.errors + ' errors'); process.exit(bad ? 1 : 0);
 }
-let failed = 0;
-const queue = Object.keys(scenarios); // four at a time
-const next = async () => { const name = queue.shift(); if (!name) return; await new Promise((done) => {
-  const p = fork(fileURLToPath(import.meta.url), [name], { silent: true }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
-  p.on('exit', (code) => { if (code) failed++; console.log('[' + name + '] ' + (code ? 'FAILED' : 'passed') + '\n' + out.trimEnd()); done(); });
-}); return next(); };
-await Promise.all([next(), next(), next(), next()]);
-console.log(failed ? failed + ' scenario(s) failed' : 'all scenarios passed'); process.exit(failed ? 1 : 0);
+const names = Object.keys(T); let failed = 0, next = 0; const t0 = Date.now();
+await Promise.all(Array.from({ length: Math.max(2, Math.min(names.length, os.availableParallelism())) }, async () => { while (next < names.length) { const n = names[next++], t = Date.now(); await new Promise((done) => { const c = fork(fileURLToPath(import.meta.url), [n], { silent: true }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('exit', (code) => { if (code) failed++; console.log(`[${n}] ${((Date.now() - t) / 1000).toFixed(0)} s\n` + out.trimEnd()); done(); }); }); } }));
+console.log(`${names.length - failed} of ${names.length} scenarios passed in ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(failed ? 1 : 0);

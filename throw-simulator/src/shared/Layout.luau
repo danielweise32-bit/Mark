@@ -64,6 +64,8 @@ function Layout.pen(plot: any, i: number): CFrame
 end
 
 ---------------------------------------------------------------- worlds
+-- stairs up to the ledges, with a landing of this depth at the top
+Layout.LANDING = 9
 Layout.STAIRS = { { x0 = L, x1 = L + 8, d0 = 150, d1 = 214 }, { x0 = R - 8, x1 = R, d0 = 230, d1 = 294 } }
 
 -- Stepping stones from a to b with a jump between each; they swing from side to side.
@@ -97,8 +99,14 @@ S[3].start, S[3].pyramid = at(3, -44, 240), at(3, -56, 280)
 S[3].stand = S[3].pyramid + V(0, 25.6, 0)
 S[4].start = at(4, -50, 226)
 S[4].course = course(at(4, -56, 238, 28), at(4, -56, 334, 73), 13, 4.4, 6.4)
-S[7].start = at(7, 12, 226)
-S[7].course = course(at(7, 12, 240, -11.5), at(7, -54, 330, 48), 17, 4.6, 6)
+-- out of the lava along the left wall, then over the ledge; the middle stays free for food
+S[7].start = at(7, -24, 226)
+S[7].course = course(at(7, -23, 240, -11.5), at(7, -25, 300, 28), 12, 4.4, 5)
+table.remove(S[7].course)
+for _, q in course(at(7, -29, 303, 31), at(7, -56, 336, 48), 6, 3.4, 6) do
+	table.insert(S[7].course, q)
+end
+Layout.LAVA = { x0 = L, x1 = -8, d0 = 233, d1 = 318 }
 S[9].start = at(9, -46, 226)
 S[9].course = course(at(9, -46, 238, 28.5), at(9, 54, 306, 72), 13, 3.6, 7)
 for _, i in { 4, 7, 9 } do
@@ -117,7 +125,7 @@ Layout.TRIAL_R = 7
 -- Ground that scenery has to keep off, as { x0, x1, d0, d1 }.
 Layout.KEEP = {}
 for i = 1, #Data.WORLDS do
-	local k = { { L - 4, L + 11, 144, 222 }, { R - 11, R + 4, 224, 302 } }
+	local k = { { L - 9, L + 11, 144, 225 }, { R - 11, R + 9, 224, 305 } }
 	local function round(p: Vector3, r: number)
 		local d = Layout.z(i, 0) - p.Z
 		table.insert(k, { p.X - r, p.X + r, d - r, d + r })
@@ -137,7 +145,7 @@ for i = 1, #Data.WORLDS do
 		round(q.at, 8)
 	end
 	if i == 7 then
-		table.insert(k, { -34, 24, 230, 330 }) -- the lava lake
+		table.insert(k, { L, -6, 230, 321 }) -- the lava lake
 	end
 	if i > 1 then
 		table.insert(k, { -200, 200, -6, 7 }) -- the gate
@@ -156,14 +164,14 @@ function Layout.free(x: number, z: number, r: number): boolean
 end
 
 -- Spots spread over a world: seeded, clear of everything above and of each other.
-local function scatter(world: number, seed: number, n: number, apart: number, ledges: number): any
+local function scatter(world: number, seed: number, n: number, apart: number, ledges: number, left: number): any
 	local rng = Random.new(seed)
 	local out: any = {}
 	local tries = 0
 	while #out < n and tries < 4000 do
 		tries += 1
 		local up = rng:NextNumber() < ledges
-		local x = if not up then rng:NextNumber(L + 7, R - 7) elseif rng:NextNumber() < 0.5 then rng:NextNumber(L - 26, L - 7) else rng:NextNumber(R + 7, R + 26)
+		local x = if not up then rng:NextNumber(L + 7, R - 7) elseif rng:NextNumber() < left then rng:NextNumber(L - 26, L - 7) else rng:NextNumber(R + 7, R + 26)
 		local d = rng:NextNumber(if world == 1 then 30 else 18, 384)
 		local p = at(world, x, d)
 		local ok = Layout.free(x, p.Z, 3)
@@ -178,9 +186,9 @@ local function scatter(world: number, seed: number, n: number, apart: number, le
 end
 Layout.PLANTS, Layout.THINGS = {}, {}
 for i, t in Data.TRIALS do
-	Layout.PLANTS[i] = scatter(i, 5000 + i, 14, 26, 0.45)
+	Layout.PLANTS[i] = scatter(i, 5000 + i, 14, 26, 0.45, 0.5)
 	if t.kind == "collect" then
-		Layout.THINGS[i] = scatter(i, 7000 + i, t.count, 34, 0.45)
+		Layout.THINGS[i] = scatter(i, 7000 + i, t.count, 34, t.up, t.left)
 	end
 end
 
@@ -267,6 +275,7 @@ function Layout.solids(parent: any): any
 			-- a wedge rises towards its own +Z, so it is turned to rise down the valley
 			local a, b = Layout.z(i, s.d0), Layout.z(i, s.d1)
 			solid(f, "Ramp", "WedgePart", CFrame.new((s.x0 + s.x1) / 2, (FY + y) / 2, (a + b) / 2) * CFrame.Angles(0, math.pi, 0), V(s.x1 - s.x0, y - FY, a - b))
+			box(f, "Ledge", s.x0, y - 1.5, b, s.x1, y, b - Layout.LANDING)
 		end
 	end
 	-- the court in front of the castle

@@ -51,7 +51,7 @@ end
 
 ---------------------------------------------------------------- distance
 -- The power a throw needs to come down this far out, with PERFECT timing and no rings.
-Rules.NEED = { { 100, 10 }, { 400, 900 }, { 800, 6500 }, { 1200, 36000 }, { 1600, 1.8e5 }, { 2000, 8.5e5 }, { 2400, 3.6e6 }, { 2800, 1.4e7 }, { 3200, 5.2e7 }, { 3600, 1.9e8 }, { 4000, 6.5e8 }, { 4400, 2.2e9 }, { 4800, 1.2e10 } }
+Rules.NEED = { { 100, 10 }, { 400, 1000 }, { 800, 1.1e4 }, { 1200, 1.2e5 }, { 1600, 1.1e6 }, { 2000, 9e6 }, { 2400, 6.5e7 }, { 2800, 4e8 }, { 3200, 2.2e9 }, { 3600, 1.1e10 }, { 4000, 4.5e10 }, { 4400, 1.6e11 }, { 4800, 8e11 } }
 Rules.FAR = 4790 -- where the palace stands
 function Rules.reach(power: number): number
 	local t = Rules.NEED

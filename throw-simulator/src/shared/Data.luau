@@ -9,16 +9,16 @@ Data.LENGTH = 400
 Data.WORLDS = {
 	{ id = "forest", name = "FOREST", price = 0 },
 	{ id = "savanna", name = "SAVANNA", price = 250 },
-	{ id = "desert", name = "DESERT", price = 1500 },
-	{ id = "jungle", name = "JUNGLE", price = 6000 },
-	{ id = "ocean", name = "OCEAN", price = 20000 },
-	{ id = "winter", name = "WINTER", price = 60000 },
-	{ id = "volcano", name = "VOLCANO", price = 160000 },
-	{ id = "ruins", name = "ANCIENT RUINS", price = 400000 },
-	{ id = "paradise", name = "MYTHICAL PARADISE", price = 900000 },
-	{ id = "nuclear", name = "NUCLEAR WASTELAND", price = 2e6 },
-	{ id = "carnival", name = "CURSED CARNIVAL", price = 4.5e6 },
-	{ id = "eclipse", name = "ECLIPSE KINGDOM", price = 1e7 },
+	{ id = "desert", name = "DESERT", price = 2000 },
+	{ id = "jungle", name = "JUNGLE", price = 10000 },
+	{ id = "ocean", name = "OCEAN", price = 40000 },
+	{ id = "winter", name = "WINTER", price = 1.4e5 },
+	{ id = "volcano", name = "VOLCANO", price = 4.5e5 },
+	{ id = "ruins", name = "ANCIENT RUINS", price = 1.3e6 },
+	{ id = "paradise", name = "MYTHICAL PARADISE", price = 3.5e6 },
+	{ id = "nuclear", name = "NUCLEAR WASTELAND", price = 9e6 },
+	{ id = "carnival", name = "CURSED CARNIVAL", price = 2.2e7 },
+	{ id = "eclipse", name = "ECLIPSE KINGDOM", price = 5e7 },
 }
 for i, w in Data.WORLDS do
 	w.index = i
@@ -126,21 +126,22 @@ Data.BONUS = {
 }
 
 ---------------------------------------------------------------- challenges, one per world
--- collect: pick up `count` things scattered round the world within `time` seconds
+-- collect: pick up `count` things scattered round the world within `time` seconds; `up` is the
+--          share that lies on the ledges, `left` how much of that on the left one
 -- climb:   reach the top of the course within `time` seconds
 -- lift:    `count` lifts within `time` seconds, strong enough for `strength`
 -- target:  land a throw within `radius` studs of the bullseye, at least `grade` on the meter
 Data.TRIALS = {
-	{ kind = "collect", title = "ACORN HUNT", what = "acorns", count = 8, time = 60 },
+	{ kind = "collect", title = "ACORN HUNT", what = "acorns", count = 8, time = 60, up = 0, left = 1 },
 	{ kind = "lift", title = "PRIDE STONE", count = 24, time = 12, strength = 600 },
 	{ kind = "climb", title = "PYRAMID RUSH", time = 30 },
 	{ kind = "climb", title = "CANOPY CLIMB", time = 50 },
 	{ kind = "target", title = "WHIRLPOOL SHOT", radius = 26, grade = 10 },
 	{ kind = "lift", title = "FROZEN BOULDER", count = 34, time = 14, strength = 25000 },
 	{ kind = "climb", title = "LAVA LEAP", time = 45 },
-	{ kind = "collect", title = "LOST TABLETS", what = "tablets", count = 12, time = 75 },
+	{ kind = "collect", title = "LOST TABLETS", what = "tablets", count = 12, time = 100, up = 0.5, left = 1 },
 	{ kind = "climb", title = "RAINBOW STAIRS", time = 60 },
-	{ kind = "collect", title = "FUEL ROD SWEEP", what = "fuel rods", count = 16, time = 80 },
+	{ kind = "collect", title = "FUEL ROD SWEEP", what = "fuel rods", count = 14, time = 130, up = 0.5, left = 0 },
 	{ kind = "target", title = "RINGMASTER'S TARGET", radius = 16, grade = 17 },
 	{ kind = "target", title = "THE ROYAL COURT", radius = 40, grade = 19, animals = 18 },
 }
@@ -168,12 +169,12 @@ Data.BAG = 20
 Data.WEIGHTS = {
 	{ name = "PEBBLE", gain = 1, price = 0, color = "9AA4B4" },
 	{ name = "WOODEN BAR", gain = 3, price = 150, color = "B87A44" },
-	{ name = "IRON BAR", gain = 8, price = 1200, color = "5C6474" },
-	{ name = "BRONZE BAR", gain = 20, price = 9000, color = "D08040" },
-	{ name = "SILVER BAR", gain = 50, price = 45000, color = "C8D4E0" },
-	{ name = "GOLD BAR", gain = 130, price = 2.2e5, color = "FFC428" },
-	{ name = "RUBY BAR", gain = 340, price = 1e6, color = "F03C5C" },
-	{ name = "ECLIPSE BAR", gain = 900, price = 5e6, color = "8A4CF0" },
+	{ name = "IRON BAR", gain = 8, price = 1500, color = "5C6474" },
+	{ name = "BRONZE BAR", gain = 20, price = 15000, color = "D08040" },
+	{ name = "SILVER BAR", gain = 50, price = 1.2e5, color = "C8D4E0" },
+	{ name = "GOLD BAR", gain = 130, price = 8e5, color = "FFC428" },
+	{ name = "RUBY BAR", gain = 340, price = 5e6, color = "F03C5C" },
+	{ name = "ECLIPSE BAR", gain = 900, price = 3e7, color = "8A4CF0" },
 }
 -- Stations stand in the gym. Better ones need more strength before they will budge.
 Data.STATIONS = {
@@ -216,7 +217,7 @@ Data.STEPS = {
 ---------------------------------------------------------------- achievements
 Data.FEATS = {
 	{ id = "best", name = "LONG ARM", text = "Throw %s m", stat = "best", tiers = { 200, 800, 1600, 2800, 4000, 4700 } },
-	{ id = "strong", name = "POWERHOUSE", text = "Reach %s strength", stat = "strength", tiers = { 500, 5000, 50000, 500000, 5e6 } },
+	{ id = "strong", name = "POWERHOUSE", text = "Reach %s strength", stat = "strength", tiers = { 500, 5000, 50000, 5e5, 5e6, 1e8 } },
 	{ id = "zoo", name = "ZOOKEEPER", text = "Own %s animals", stat = "animals", tiers = { 3, 8, 14, 20, 25 } },
 	{ id = "perfect", name = "BULLSEYE", text = "Hit PERFECT %s times", stat = "perfects", tiers = { 10, 50, 200, 1000 } },
 	{ id = "chef", name = "FOOD FIGHTER", text = "Throw %s times", stat = "throws", tiers = { 25, 150, 600, 2500 } },

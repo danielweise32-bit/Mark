@@ -77,6 +77,9 @@ function Hud.new(playerGui: any)
 	L:frame(pl, { name = "Details", x = 1018, y = 195, w = 125, h = 31.5, r = 8, z = 12, gradient = { { 0, hex("78CBF6") }, { 0.22, hex("5CB2F0") }, { 0.55, hex("4796E8") }, { 1, hex("3A7EDC") } } })
 	L:text(pl, { name = "DetailsText", text = "DETAILS", width = 73, cx = 1080, cy = 211, stroke = 3, z = 13 })
 
+	self.ticked = L:frame(pl, { name = "InPlay", cx = 1231, cy = 60, w = 46, h = 46, clear = true, z = 14 })
+	Icons.tick(self.ticked.inst, 1)
+	self.ticked:show(false)
 	-- the plaque switches the rainbow carrot on and off for the next throw; DETAILS opens the
 	-- animals with their odds
 	local function lucky()
@@ -84,6 +87,7 @@ function Hud.new(playerGui: any)
 			Bus.lucky = not Bus.lucky
 			Sounds.play(if Bus.lucky then "count" else "click")
 			self:refresh()
+			Bus.say(if Bus.lucky then "Rainbow carrot goes with your next throw: 100x luck" else "Rainbow carrot saved for later", "plain")
 		else
 			Sounds.play("no")
 			Bus.say("Rainbow carrots come from quests, awards and chests", "plain")
@@ -180,8 +184,9 @@ function Hud:refresh()
 	self.carrots:setText(Rules.short(s.lucky))
 	self.count:setText(Rules.short(s.lucky))
 	self.income:setText(if info.income > 0 then "+" .. Rules.short(info.income) .. "/s" else "")
-	-- without a carrot in play the plaque lies in shadow
-	local dim = if Bus.lucky then 0 else 1
+	-- without a carrot the plaque lies in shadow; with one in play it is ticked and glows
+	local dim = if s.lucky > 0 then 0 else 1
+	self.ticked:show(Bus.lucky)
 	self.shade.inst.BackgroundTransparency = 1 - 0.62 * dim
 	self.luckText.face.inst.TextColor3 = Color3.new(1, 1, 1):Lerp(hex("8A7A62"), dim)
 end
@@ -220,6 +225,8 @@ function Hud:step(dt: number)
 		end
 	end
 	if Bus.aiming then
+		local beat = if Bus.lucky then 1 + 0.03 * math.sin(os.clock() * 9) else 1
+		self.tr:setZoom(beat, 1090, 100)
 		local v = Bus.meter or 0
 		self:setMarker(Hud.ZERO_Y - (Hud.ZERO_Y - Hud.TOP_Y) * v / 20, "+" .. math.floor(v + 0.5))
 		if self.verdictAt then
