@@ -142,13 +142,20 @@ const collect = async (p, w) => {
   while (q.length && (await p.look()).trial === w) { const s = await p.look(); q.sort((a, b) => Math.hypot(...a.map((v, i) => (v - s.at[i]) * (i === 1 ? 4 : 1))) - Math.hypot(...b.map((v, i) => (v - s.at[i]) * (i === 1 ? 4 : 1)))); const n = q.shift(); await reachThing(p, w, n); }
   console.log(`       gathered in ${(p.t - p.from).toFixed(1)} s` + (p.log ? '\n' + p.log.join('\n') : ''));
 };
-// up or down between lane and ledges by the stairs, again if the player fell off on the way
+// Up to a ledge by the stairs on its side: round to their foot, up, and off the landing.
+const stairs = async (p, w, left) => {
+  const z = (d) => -(w - 1) * 400 - d, [x, foot, top, off] = left ? [-34, 146, 219, -45] : [30, 226, 299, 41], s = await p.look();
+  if (w === 7 && s.at[1] > 10 && s.at[0] < -2) { await p.go(-46, z(190), { near: 4, limit: 16 }); s.at[2] = z(190); } // not into the lava
+  if (s.at[1] > 10) await p.go(-2, s.at[2], { near: 6, limit: 6 });
+  if (s.at[2] < z(foot)) await p.go(2, z(foot - 6), { near: 4, limit: 20 });
+  return (await p.go(x, z(foot), { near: 3, limit: 20 })) && (await p.go(x, z(top), { near: 3, limit: 7 })) && (await p.go(off, z(top), { near: 2, limit: 4 }));
+};
 const reachThing = async (p, w, n) => {
-  const z = (d) => -(w - 1) * 400 - d, left = n[0] < -2, high = n[1] > 10;
+  const left = n[0] < -2, high = n[1] > 10;
   for (let go = 0; go < 4 && (await p.look()).trial === w; go++) {
     const s = await p.look(), up = s.at[1] > 10, here = up && s.at[0] < -2 === left;
-    if (high && !here) { const [x, a, b] = left ? [-34, 146, 219] : [30, 226, 299]; if (up) await p.go(-2, s.at[2], { near: 6, limit: 6 }); if (!(await p.go(x, z(a), { near: 3, limit: 20 })) || !(await p.go(x, z(b), { near: 3, limit: 6 }))) { p.problems.length = 0; continue; } }
-    if (await p.go(n[0], n[2], { near: 3, limit: 14 })) { if (Math.abs((await p.look()).at[1] - n[1]) < 9) return; }
+    if (high && !here && !(await stairs(p, w, left))) { p.problems.length = 0; continue; }
+    if (await p.go(n[0], n[2], { near: 3, limit: 26 })) { if (Math.abs((await p.look()).at[1] - n[1]) < 9) return; }
     p.problems.length = 0;
   }
 };
@@ -161,6 +168,30 @@ const target = async (p, w, at) => {
 };
 T.trial1 = trial(1, collect); T.trial2 = trial(2, lift); T.trial3 = trial(3, climb); T.trial4 = trial(4, climb); T.trial5 = trial(5, target); T.trial6 = trial(6, lift);
 T.trial7 = trial(7, climb); T.trial8 = trial(8, collect); T.trial9 = trial(9, climb); T.trial10 = trial(10, collect); T.trial11 = trial(11, target); T.trial12 = trial(12, target);
+
+// every plant, the chest and the portal of a world are reached on foot
+const explore = (w) => async () => {
+  const p = await Player.start({ dt: 1 / 20, save: RICH + ';ups.bag=15' });
+  const visit = async (at, near = 3) => { const t = p.t, a = (await p.look()).at, r = await reach(at, near); if (process.env.TRACE) { const b = (await p.look()).at; console.log(`       ${a.map((v) => v.toFixed(0))} to ${at.slice(0, 3).map((v) => v.toFixed(0))}: ${r} at ${b.map((v) => v.toFixed(0))} after ${(p.t - t).toFixed(1)} s`); } return r; };
+  const reach = async (at, near) => {
+    const left = at[0] < -2, high = at[1] > 10;
+    for (let go = 0; go < 4; go++) {
+      const s = await p.look(), up = s.at[1] > 10, here = up && s.at[0] < -2 === left;
+      if (high && !here && !(await stairs(p, w, left))) { p.problems.length = 0; continue; }
+      if (!high && up) { if (w === 7) await p.go(at[0] < -2 ? -46 : 44, -2590, { near: 5, limit: 16 }); await p.go(-2, (await p.look()).at[2], { near: 6, limit: 6 }); }
+      if (await p.go(at[0], at[2], { near, limit: 20 }) && Math.abs((await p.look()).at[1] - at[1]) < 9) return true; p.problems.length = 0;
+    }
+    return false;
+  };
+  const portal = await p.place('portal', w); await p.api.put(portal[0] + 7, portal[1] + 3.5, portal[2], 0); await p.wait(1);
+  const plants = []; for (let k = 1; k <= 14; k++) plants.push([...(await p.place('plant', w, k)), k]);
+  const lane = plants.filter((q) => q[1] < 10), L = plants.filter((q) => q[1] > 10 && q[0] < -2), R = plants.filter((q) => q[1] > 10 && q[0] > -2); lane.sort((a, b) => b[2] - a[2]); L.sort((a, b) => b[2] - a[2]); R.sort((a, b) => a[2] - b[2]);
+  const missed = []; for (const q of [...lane, ...L, ...R]) if (!(await visit(q))) missed.push(q.map((v) => v.toFixed(0)).join(' '));
+  await p.wait(0.5); let s = await p.look(); ok(missed.length === 0, `all 14 plants can be reached (${lane.length} in the lane, ${L.length} and ${R.length} on the ledges)`, missed); ok(s.save.stats.forage >= 14 - missed.length, 'and give their food', s.save.stats.forage);
+  const chest = await p.place('chest', w), c = s.save.coins; ok(await visit(chest, 6), 'the chest can be reached', (await p.look()).at); await p.wait(0.2); s = await p.look(); ok(s.spot === 'chest' + w, 'it offers to open', s.spot); await p.key('E'); await p.wait(0.5); s = await p.look(); ok(s.save.coins > c && s.save.stats.chests === 1, 'and pays', s.save.coins - c);
+  const start = await p.place('start', w); if (w === 12) await p.go(4, -4726, { limit: 20 }); ok(await visit(start, 4), 'the challenge can be reached', (await p.look()).at); ok(await visit(portal, 6), 'the portal can be reached', (await p.look()).at); await p.wait(0.2); s = await p.look(); ok(s.spot === 'portal' + w, 'and used', s.spot); return p;
+};
+for (let w = 1; w <= 12; w++) T['world' + w] = explore(w);
 
 // what the player does decides where the food comes down
 T.throwing = async () => {

@@ -44,14 +44,14 @@ export class Player {
   // Walks to a point with the stick or the keys held, jumping when stuck on something and
   // stepping round it when that does not help.
   async go(x, z, { near = 2, limit = 40, jump = false } = {}) {
-    let last = null, stuck = 0, side = 1;
+    let last = null, stuck = 0, side = 0.3;
     for (let t = 0; t < limit; t += this.dt * 3) {
       const s = await this.look(), dx = x - s.at[0], dz = z - s.at[2], d = Math.hypot(dx, dz);
       if (d < near) { await this.api.move(0, 0); await this.api.jump(false); await this.frame(); return true; }
       await this.api.look(Math.atan2(-dx, -dz)); await this.api.move(0, -1);
       if (last && Math.hypot(s.at[0] - last[0], s.at[2] - last[2]) < 0.4) stuck++; else if (stuck > 0) stuck -= 0.5;
       await this.api.jump(jump || stuck > 1); last = s.at;
-      if (stuck >= 6) { stuck = 0; await this.api.jump(false); await this.api.move(side, -0.25); await this.wait(0.45 + 0.25 * Math.abs(side)); t += 0.7; side = side > 0 ? -1.6 : 1; continue; }
+      if (stuck >= 6) { stuck = 0; await this.api.jump(false); await this.api.move(Math.sign(side), -0.2); await this.wait(Math.abs(side)); t += Math.abs(side); side = -side * 1.9; continue; }
       for (let i = 0; i < 3; i++) await this.frame();
     }
     await this.api.move(0, 0); await this.api.jump(false); const s = await this.look();

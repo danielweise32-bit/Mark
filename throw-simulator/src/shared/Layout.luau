@@ -94,6 +94,7 @@ for i = 1, #Data.WORLDS do
 	Layout.SITES[i] = s
 end
 local S = Layout.SITES
+S[1].chest = at(1, 58, 306) -- on the near side of the treehouse, where the stairs come up
 -- the four climbs: stones, and the animal waits at the top
 S[3].start, S[3].pyramid = at(3, -44, 240), at(3, -56, 280)
 S[3].stand = S[3].pyramid + V(0, 25.6, 0)
@@ -174,7 +175,8 @@ local function scatter(world: number, seed: number, n: number, apart: number, le
 		local x = if not up then rng:NextNumber(L + 7, R - 7) elseif rng:NextNumber() < left then rng:NextNumber(L - 26, L - 7) else rng:NextNumber(R + 7, R + 26)
 		local d = rng:NextNumber(if world == 1 then 30 else 18, 384)
 		local p = at(world, x, d)
-		local ok = Layout.free(x, p.Z, 3)
+		-- the big building fills the ledge on the right: nothing lies behind it
+		local ok = Layout.free(x, p.Z, 3) and (x < R or (if world == 1 then d < 310 else d > 140))
 		for _, q in out do
 			ok = ok and (q - p).Magnitude > apart * (1 - tries / 5000)
 		end
@@ -189,6 +191,15 @@ for i, t in Data.TRIALS do
 	Layout.PLANTS[i] = scatter(i, 5000 + i, 14, 26, 0.45, 0.5)
 	if t.kind == "collect" then
 		Layout.THINGS[i] = scatter(i, 7000 + i, t.count, 34, t.up, t.left)
+	end
+end
+-- and scenery stays off them
+for i = 1, #Data.WORLDS do
+	for _, list in { Layout.PLANTS[i], Layout.THINGS[i] or {} } do
+		for _, p in list do
+			local d = Layout.z(i, 0) - p.Z
+			table.insert(Layout.KEEP[i], { p.X - 2.6, p.X + 2.6, d - 2.6, d + 2.6 })
+		end
 	end
 end
 
