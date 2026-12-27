@@ -241,6 +241,55 @@ local function trial(parts: any, cfs: any, me: Vector3?)
 	end
 end
 
+---------------------------------------------------------------- the first steps
+-- A bouncing arrow over the place where the next of them is done.
+local arrow: any = nil
+local function goal(me: Vector3): Vector3?
+	local q = Bus.s and Data.STEPS[Bus.s.step]
+	if not q then
+		return nil
+	elseif q.id == "lift" then
+		return if Layout.stationAt(me) == 1 then nil else Layout.STATIONS[1]
+	elseif q.id == "grip" then
+		return Layout.spot.workshop.at
+	elseif q.id == "pick" then
+		local best, near = nil, 1e9
+		for _, p in Field.plants[1] or {} do
+			local d = (p.at - me).Magnitude
+			if os.clock() >= p.back and p.at.Y < 0 and d < near then
+				best, near = p.at, d
+			end
+		end
+		return best and best + V(0, 1.5, 0)
+	end
+	return if Layout.onPlatform(me) then nil else V(-2, 0, 5)
+end
+local function guide(parts: any, cfs: any, me: Vector3?)
+	local at = me and Bus.mode == "walk" and not Bus.window and goal(me)
+	if at and not arrow then
+		arrow = Puppet.new("Arrow", function(m)
+			local S = Stage.new(m, CFrame.new(), 1)
+			local dark, gold = c("5A2E08"), hex("FFD226")
+			for i, w in { 0.8, 2.2, 3.6, 5 } do
+				S:box(-w / 2, (i - 1) * 0.8, -0.5, w / 2, i * 0.8, 0.5, c("FFC81E"))
+				S:box(-w / 2 - 0.3, (i - 1) * 0.8 - 0.3, -0.4, w / 2 + 0.3, i * 0.8 + 0.3, 0.4, dark)
+			end
+			S:box(-1.1, 3.2, -0.5, 1.1, 5.6, 0.5, gold)
+			S:box(-1.4, 3.2, -0.4, 1.4, 5.9, 0.4, dark)
+		end)
+	end
+	if arrow then
+		arrow:show(if at then Scene.root else nil)
+		if at then
+			local eye = Workspace.CurrentCamera.CFrame.Position
+			-- higher and larger from afar, so nothing on the way hides it
+			local far = (eye - at).Magnitude
+			local p = at + V(0, 5.5 + far * 0.13 + (1 + far / 90) * math.abs(math.sin(Field.clock * 3.2)), 0)
+			arrow:place(CFrame.lookAt(p, V(eye.X, p.Y, eye.Z)), 1 + math.min(far / 55, 3.4), parts, cfs)
+		end
+	end
+end
+
 ---------------------------------------------------------------- places with a button
 local function spots(me: Vector3?)
 	local best, near = nil, 1e9
@@ -353,6 +402,7 @@ function Field.step(dt: number)
 	flying(dt, parts, cfs, me)
 	chests(dt, parts, cfs)
 	trial(parts, cfs, me)
+	guide(parts, cfs, me)
 	spots(me)
 	if next(pressing) and Bus.trial == nil then
 		Field.lift()

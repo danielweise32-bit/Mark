@@ -4,12 +4,10 @@ local Config = {}
 -- The master frame. UI is authored in these pixels and scaled uniformly.
 Config.DESIGN = Vector2.new(1280, 714)
 
--- Opening camera, solved from throw-hud.png (edges agree to about 1 px).
+-- Field of view of the throwing camera, solved from the reference picture.
 Config.OPENING_FOV = 60.374
-Config.OPENING_CAMERA = CFrame.new(0.0874, 5.4241, 12.6297) * CFrame.fromEulerAnglesYXZ(-0.1001, 0.1444, 0)
 
--- Trench cross-section in studs. One check is 4 studs and carries a 4 x 4 grid of small studs.
-Config.CHECK = 4
+-- Valley cross-section in studs.
 Config.FLOOR_Y = -15
 Config.LEFT_X = -38
 Config.RIGHT_X = 34

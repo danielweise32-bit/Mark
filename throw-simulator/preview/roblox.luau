@@ -343,6 +343,7 @@ ET.__index = function(t, k) error(tostring(k) .. " is not a valid member of Enum
 local Enum = setmetatable({}, { __index = function(_, k) error(tostring(k) .. " is not a valid member of Enums", 2) end })
 local byValue = {}
 local classes, enumData = REFLECTION(function(en, v) return { __lazy = true, en, v } end, Color3, Vector3, Vector2, UDim, UDim2, CFrame, ColorSequence, NumberSequence, NumberRange)
+classes.BasePart.defaults.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
 for en, items in enumData do
 	local t = setmetatable({ __n = en }, ET)
 	byValue[en] = {}

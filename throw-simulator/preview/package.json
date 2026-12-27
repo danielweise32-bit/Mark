@@ -1,5 +1,5 @@
 {
-  "name": "throw-sequence-preview",
+  "name": "throw-simulator-preview",
   "private": true,
   "type": "module",
   "description": "Runs the real Luau source of ../src against a strict Roblox API shim and draws it with WebGL, so frames can be checked without Studio.",
@@ -8,7 +8,7 @@
     "check": "node tools/check.mjs",
     "server": "node tools/server.mjs",
     "economy": "node tools/economy.mjs",
-    "frames": "node tools/frames.mjs shots 30,60,95,109,130,220,264,291,440,500,562,640,700"
+    "pictures": "node tools/pictures.mjs shots"
   },
   "devDependencies": {
     "@fontsource/fredoka-one": "6.0.1",

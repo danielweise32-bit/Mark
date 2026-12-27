@@ -43,7 +43,10 @@ local function cliff(len: number, height: number, seed: number, put: any)
 			-- a few square stones and pits
 			if rng:NextNumber() < 0.55 and b - a > 5 then
 				local x, y = a + rng:NextNumber(0.4, 4.6), k * t + rng:NextNumber(0.6, 4.6)
-				put(x, x + 2.6, y, y + 2.6, 0.24, if rng:NextNumber() < 0.5 then d1 else d2)
+				local dark = rng:NextNumber() < 0.5
+				if y + 2.6 < height then
+					put(x, x + 2.6, y, y + 2.6, 0.24, if dark then d1 else d2)
+				end
 			end
 		end
 		for q = 0, 1 do

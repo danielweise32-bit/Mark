@@ -98,7 +98,9 @@ function Scene.step(dt: number)
 	end
 	local c = Players.LocalPlayer.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
-	Scene.studs:update(if Bus.mode == "walk" and root and Bus.ready then root.Position else nil)
+	-- under your feet, or round the food once it has landed
+	local F = Bus.flight
+	Scene.studs:update(if not Bus.ready then nil elseif Bus.mode == "result" and F and F.spot then F.spot + V(0, 2, 0) elseif Bus.mode == "walk" and root then root.Position else nil)
 	lava(dt)
 end
 

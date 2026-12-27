@@ -178,7 +178,7 @@ const explore = (w) => async () => {
     for (let go = 0; go < 4; go++) {
       const s = await p.look(), up = s.at[1] > 10, here = up && s.at[0] < -2 === left;
       if (high && !here && !(await stairs(p, w, left))) { p.problems.length = 0; continue; }
-      if (!high && up) { if (w === 7) await p.go(at[0] < -2 ? -46 : 44, -2590, { near: 5, limit: 16 }); await p.go(-2, (await p.look()).at[2], { near: 6, limit: 6 }); }
+      if (!high && up) { if (w === 7) { await p.go(at[0] < -2 ? -46 : 44, -2590, { near: 5, limit: 16 }); p.problems.length = 0; } await p.go(-2, (await p.look()).at[2], { near: 6, limit: 6 }); }
       if (await p.go(at[0], at[2], { near, limit: 20 }) && Math.abs((await p.look()).at[1] - at[1]) < 9) return true; p.problems.length = 0;
     }
     return false;

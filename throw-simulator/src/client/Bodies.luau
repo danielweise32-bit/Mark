@@ -6,6 +6,7 @@ local shared = game:GetService("ReplicatedStorage"):WaitForChild("ThrowGame")
 local Bus = require(shared:WaitForChild("Bus"))
 local Data = require(shared:WaitForChild("Data"))
 local Rules = require(shared:WaitForChild("Rules"))
+local Layout = require(shared:WaitForChild("Layout"))
 local Foods = require(shared:WaitForChild("Foods"))
 local Beasts = require(shared:WaitForChild("Beasts"))
 local Scene = require(script.Parent:WaitForChild("Scene"))
@@ -19,7 +20,7 @@ Bodies.FLIES = FLIES
 
 -- How big an animal is drawn: small ones are easy to see, large ones do not block the view.
 function Bodies.size(puppet: any, tall: number): number
-	return tall / math.max(puppet.height, puppet.width * 0.8, puppet.length * 0.62)
+	return tall / math.max(puppet.height, puppet.width * 0.9, puppet.length * 0.8)
 end
 
 ---------------------------------------------------------------- one player
@@ -165,8 +166,8 @@ local function parse(text: string): any
 end
 Bodies.parse = parse
 
--- places behind the player: right, left, middle, then a second row
-local PLACE = { { 3.6, 5 }, { -3.6, 5 }, { 0, 8 }, { 6.4, 8.6 }, { -6.4, 8.6 }, { 0, 12.4 } }
+-- places beside and behind the player, all in sight of the camera
+local PLACE = { { 4.4, 2.6 }, { -4.4, 2.6 }, { 8.4, 3.8 }, { -8.4, 3.8 }, { 12.2, 5.4 }, { -12.2, 5.4 } }
 local function pets(rec: any, dt: number, parts: any, cfs: any)
 	local text = rec.player:GetAttribute("Team") or ""
 	if rec.team ~= text then
@@ -194,6 +195,13 @@ local function pets(rec: any, dt: number, parts: any, cfs: any)
 	end
 	local root = rec.root.CFrame
 	local far = not Scene.near(root.Position, 230)
+	local drive = rec.root.AssemblyLinearVelocity
+	drive = V(drive.X, 0, drive.Z)
+	-- on the throwing platform they wait behind the camera, out of the way
+	local wait = if Layout.onPlatform(root.Position) then 13 else 0
+	if wait > 0 then
+		root = CFrame.new(root.Position)
+	end
 	for i, p in rec.pets do
 		p.puppet:show(if far then nil else Scene.root)
 		if far then
@@ -201,7 +209,7 @@ local function pets(rec: any, dt: number, parts: any, cfs: any)
 			continue
 		end
 		local q = PLACE[i] or PLACE[1]
-		local goal = root * V(q[1], 0, q[2])
+		local goal = root * V(q[1], 0, q[2] + wait)
 		local at = p.pos
 		if not at or (at - goal).Magnitude > 70 then
 			at = V(goal.X, rec.root.Position.Y - 3, goal.Z)
@@ -212,7 +220,8 @@ local function pets(rec: any, dt: number, parts: any, cfs: any)
 		local gap = flat.Magnitude
 		local speed = 0
 		if gap > 0.8 then
-			speed = math.min(gap * 4.2, 62)
+			-- as fast as the player, and faster the farther behind
+			speed = math.min(math.max(0, drive:Dot(flat / gap)) + gap * 3.4, 70)
 			at += flat / gap * math.min(gap, speed * dt)
 			local want = math.atan2(-flat.X, -flat.Z)
 			p.yaw += ((want - p.yaw + math.pi) % (2 * math.pi) - math.pi) * math.min(1, dt * 10)
